@@ -48,7 +48,18 @@ async function openResultsPageFor(page: Page, runTitle: string, participant: Reg
       "Record results",
     ).nth(i);
     await link.click();
-    if (await page.locator("body").filter({ hasText: participant }).count()) {
+    // waitFor() RETRIES; count() does not. click() returns as soon as the click is
+    // dispatched, so on an implementation that navigates client-side this would ask
+    // the PREVIOUS page whether it lists the participant, always get 0, walk every
+    // link, and throw — reporting a correct implementation as a failure. Measured on
+    // pacer-next: click() returned after 88 ms, the page arrived after 931 ms.
+    // The timeout, not an instantaneous answer, is what means "not this one".
+    const listed = await page
+      .getByText(participant)
+      .first()
+      .waitFor({ state: "visible", timeout: 10_000 })
+      .then(() => true, () => false);
+    if (listed) {
       return;
     }
   }
