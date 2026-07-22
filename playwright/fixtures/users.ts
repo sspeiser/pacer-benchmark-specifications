@@ -31,6 +31,38 @@ export const USERS = {
    * don't conflict with tests that need bob's units overdue.
    */
   grace: { email: "grace@test.local", password: "testpass" },
+
+  // --- Cohorts fixtures, introduced starting with specs/002 (see its Status
+  // section for the "spec-002 split" this is part of). People nobody else's
+  // tests watch. ---
+
+  /** Course instructor. Assign runs to her; she should see only her own. */
+  iris: { email: "iris@test.local", password: "testpass" },
+
+  /** A second course instructor — used as "the other instructor". */
+  ivan: { email: "ivan@test.local", password: "testpass" },
+
+  /**
+   * Participant enrolled in TWO runs (the closed and open runs), with test 1
+   * passed in one and test 2 in the other — her progress aggregates across
+   * runs, and her "Course runs" count is 2.
+   */
+  nora: { email: "nora@test.local", password: "testpass" },
+
+  /** Participant enrolled in the closed run with test 1 passed — used for the move test. */
+  nick: { email: "nick@test.local", password: "testpass" },
+
+  /** Participant enrolled in NO run yet — enrolled through the UI by tests. */
+  pam: { email: "pam@test.local", password: "testpass" },
+
+  /** Participant enrolled in NO run yet — enrolled into a Demo run by tests. */
+  dana: { email: "dana@test.local", password: "testpass" },
+
+  /**
+   * Staff-role user who is ALSO a participant enrolled in the closed run.
+   * Must never appear on a run's overview.
+   */
+  stan: { email: "stan@test.local", password: "testpass" },
 } as const;
 
 export const COURSE_SLUG = "java-programmierung";

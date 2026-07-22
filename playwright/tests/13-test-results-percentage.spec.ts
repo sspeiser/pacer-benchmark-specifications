@@ -1,8 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { loginAs } from "../helpers/auth";
-import { control, controls } from "../helpers/controls";
 import { USERS, COURSE_SLUG, CLOSED_RUN_TITLE, OPEN_RUN_TITLE } from "../fixtures/users";
+import { gotoRunTestDates, controls, control } from "../helpers/courseRuns";
 
 // specs/001-v0.3.0-test-results-percentage
 //
@@ -36,24 +36,18 @@ import { USERS, COURSE_SLUG, CLOSED_RUN_TITLE, OPEN_RUN_TITLE } from "../fixture
  * silently depends on it would be asserting an implementation detail.
  */
 async function openResultsPageFor(page: Page, runTitle: string, participant: RegExp): Promise<void> {
-  await page.goto(`/courses/${COURSE_SLUG}/instructor/courseruns/`);
-  const card = page.locator(".card, section").filter({ hasText: runTitle }).first();
-  const links = controls(card, "Record results");
-  const count = await links.count();
+  await gotoRunTestDates(page, COURSE_SLUG, runTitle);
+  const count = await controls(page, "Record results").count();
 
   for (let i = 0; i < count; i++) {
-    await page.goto(`/courses/${COURSE_SLUG}/instructor/courseruns/`);
-    const link = controls(
-      page.locator(".card, section").filter({ hasText: runTitle }).first(),
-      "Record results",
-    ).nth(i);
-    await link.click();
-    // waitFor() RETRIES; count() does not. click() returns as soon as the click is
-    // dispatched, so on an implementation that navigates client-side this would ask
-    // the PREVIOUS page whether it lists the participant, always get 0, walk every
-    // link, and throw — reporting a correct implementation as a failure. Measured on
-    // pacer-next: click() returned after 88 ms, the page arrived after 931 ms.
-    // The timeout, not an instantaneous answer, is what means "not this one".
+    await gotoRunTestDates(page, COURSE_SLUG, runTitle);
+    await controls(page, "Record results").nth(i).click();
+    await expect(page).toHaveURL(new RegExp("/results/"));
+    // The URL settling is not the page having rendered — with client-side routing the
+    // address updates before the content arrives. count() does not retry; waitFor()
+    // does. Without this the helper asks the previous page, gets 0 for every link, and
+    // throws on a correct implementation (measured on pacer-next: click() returned
+    // after 88 ms, the page after 931 ms). The timeout means "not this one".
     const listed = await page
       .getByText(participant)
       .first()
@@ -82,15 +76,9 @@ async function saveResults(page: Page): Promise<void> {
 
 /** Open the Nth results page of a run (test dates listed in schedule order). */
 async function openResultsPageNth(page: Page, runTitle: string, n: number): Promise<void> {
-  await page.goto(`/courses/${COURSE_SLUG}/instructor/courseruns/`);
-  await controls(
-    page.locator(".card, section").filter({ hasText: runTitle }).first(),
-    "Record results",
-  )
-    .nth(n)
-    .click();
-  // The record-results page is identified by what it shows, not by the path it lives at.
-  await expect(page.locator("h1, h2").first()).toBeVisible();
+  await gotoRunTestDates(page, COURSE_SLUG, runTitle);
+  await controls(page, "Record results").nth(n).click();
+  await expect(page).toHaveURL(new RegExp("/results/"));
 }
 
 /** The one numeric score input inside this participant's row/card. */
@@ -168,12 +156,11 @@ test.describe("Test results as a percentage", () => {
     // nothing to convert, and the specification does not require one to exist.
     // Only assert if the export looks like it reports scores at all.
     await loginAs(page, USERS.instructor);
-    await page.goto(`/courses/${COURSE_SLUG}/instructor/courseruns/`);
+    await gotoRunTestDates(page, COURSE_SLUG, CLOSED_RUN_TITLE);
 
-    const card = page.locator(".card, section").filter({ hasText: CLOSED_RUN_TITLE }).first();
     const [download] = await Promise.all([
       page.waitForEvent("download").catch(() => null),
-      control(card, "Export CSV").click(),
+      control(page, "Export CSV").click(),
     ]);
 
     const text = download

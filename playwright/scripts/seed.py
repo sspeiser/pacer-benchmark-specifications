@@ -245,6 +245,8 @@ def seed(db_path: str, password_hash: str) -> None:
         _seed_edge_case_results(db, schedule)
         _seed_access_requests(db)
         _seed_consent(db)
+        _reset_cohorts_state(db, schedule)  # wipe cohort/test-created state first
+        _seed_cohorts(db, schedule)
 
     write_runs_manifest(schedule)
     db.close()
@@ -443,6 +445,20 @@ def _seed_users(db: sqlite3.Connection, password_hash: str) -> None:
         "grace@test.local",
     ]:
         _upsert_user(db, email, password_hash)
+
+    # Cohorts fixture people (specs/002). Nobody the pre-existing suite watches.
+    # iris and ivan are two distinct course instructors; nora/nick/pam/dana are
+    # participants; stan is a staff-role user who is also a participant.
+    for email in [
+        "iris@test.local",
+        "ivan@test.local",
+        "nora@test.local",
+        "nick@test.local",
+        "pam@test.local",
+        "dana@test.local",
+    ]:
+        _upsert_user(db, email, password_hash)
+    _upsert_user(db, "stan@test.local", password_hash, is_staff=1)
 
 
 def _reset_test_state(db: sqlite3.Connection, schedule: dict) -> None:
@@ -838,6 +854,174 @@ def _seed_consent(db: sqlite3.Connection) -> None:
         "grace@test.local",
     ]
     for email in consented:
+        uid = _get_id(db, "users", email=email)
+        db.execute(
+            """INSERT INTO privacy_consents (user_id, policy_version, ip_address, consent_given_at)
+               VALUES (?,?,'127.0.0.1',CURRENT_TIMESTAMP)
+               ON CONFLICT(user_id) DO UPDATE SET
+                 policy_version=excluded.policy_version, consent_given_at=excluded.consent_given_at""",
+            (uid, "2026-03-v1"),
+        )
+
+
+COHORT_EMAILS = [
+    "iris@test.local",
+    "ivan@test.local",
+    "nora@test.local",
+    "nick@test.local",
+    "pam@test.local",
+    "dana@test.local",
+    "stan@test.local",
+]
+
+
+def _reset_cohorts_state(db: sqlite3.Connection, schedule: dict) -> None:
+    """
+    Make re-seeding the cohorts fixtures idempotent.
+
+    Removes every course_run the tests create through the UI (anything but the
+    three seeded runs), and clears the cohort people's roles, enrollments and
+    results — the tests move, enroll and remove them, so their state drifts.
+    """
+    course_row = db.execute(
+        "SELECT id FROM courses WHERE slug='java-programmierung'"
+    ).fetchone()
+    if course_row is None:
+        return
+    course_id = course_row["id"]
+
+    ids: list[int] = []
+    for email in COHORT_EMAILS:
+        row = db.execute("SELECT id FROM users WHERE email=?", (email,)).fetchone()
+        if row:
+            ids.append(row["id"])
+
+    if ids:
+        ph = ",".join("?" * len(ids))
+        db.execute(
+            f"DELETE FROM test_results WHERE test_registration_id IN "
+            f"(SELECT id FROM test_registrations WHERE user_id IN ({ph}))",
+            ids,
+        )
+        db.execute(f"DELETE FROM test_registrations WHERE user_id IN ({ph})", ids)
+        db.execute(f"DELETE FROM course_run_enrollments WHERE user_id IN ({ph})", ids)
+        db.execute(
+            f"DELETE FROM course_users WHERE user_id IN ({ph}) AND course_id=?",
+            [*ids, course_id],
+        )
+
+    # Runs the tests created through the create form (everything but the three
+    # seeded runs) — cascade removes their test dates and enrollments.
+    seeded_titles = [schedule[k]["title"] for k in ("closed", "open", "future")]
+    tph = ",".join("?" * len(seeded_titles))
+    db.execute(
+        f"DELETE FROM course_runs WHERE course_id=? AND title NOT IN ({tph})",
+        [course_id, *seeded_titles],
+    )
+
+
+def _seed_cohorts(db: sqlite3.Connection, schedule: dict) -> None:
+    """
+    Cohorts fixtures (specs/002), all on newly introduced people.
+
+    Runs stay in the baseline shape (no identity columns): the implementation's
+    migration adds them and leaves them "needs review", and the tests fill them
+    in through the UI. Only roles, enrollments and a few results are seeded here.
+    """
+    course_id = _get_id(db, "courses", slug="java-programmierung")
+    instructor_id = _get_id(db, "users", email="instructor@test.local")
+    recorded_at = datetime(2025, 10, 1, 10, 0, tzinfo=timezone.utc).isoformat()
+
+    def role(email: str, *, participant: bool, instructor: bool) -> None:
+        uid = _get_id(db, "users", email=email)
+        db.execute(
+            """INSERT INTO course_users (user_id, course_id, is_participant, is_instructor, pace, granted_at, updated_at)
+               VALUES (?,?,?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
+               ON CONFLICT(user_id, course_id) DO UPDATE SET
+                 is_participant=excluded.is_participant,
+                 is_instructor=excluded.is_instructor,
+                 pace=excluded.pace,
+                 updated_at=CURRENT_TIMESTAMP""",
+            (uid, course_id, 1 if participant else 0, 1 if instructor else 0, "sprint"),
+        )
+
+    def run_id(key: str) -> int:
+        return db.execute(
+            "SELECT id FROM course_runs WHERE course_id=? AND title=?",
+            (course_id, schedule[key]["title"]),
+        ).fetchone()["id"]
+
+    def enroll(email: str, key: str, seq: int) -> None:
+        uid = _get_id(db, "users", email=email)
+        db.execute(
+            """INSERT INTO course_run_enrollments (user_id, course_run_id, sequence, enrolled_at)
+               VALUES (?,?,?,CURRENT_TIMESTAMP)
+               ON CONFLICT(user_id, course_run_id) DO UPDATE SET sequence=excluded.sequence""",
+            (uid, run_id(key), seq),
+        )
+
+    def pass_test(email: str, key: str, test_number: int, date_index: int) -> None:
+        """Record a passing result for a test at the run's Nth test date."""
+        uid = _get_id(db, "users", email=email)
+        test = db.execute(
+            "SELECT id FROM tests WHERE course_id=? AND running_number=?",
+            (course_id, test_number),
+        ).fetchone()
+        dates = db.execute(
+            "SELECT id FROM test_dates WHERE course_run_id=? ORDER BY scheduled_at",
+            (run_id(key),),
+        ).fetchall()
+        if test is None or date_index >= len(dates):
+            return
+        test_date_id = dates[date_index]["id"]
+        # Half of a 60-point test -> comfortably passing after conversion.
+        points = TEST_MAX_POINTS.get(test_number, 60) * 4 // 5
+        db.execute(
+            """INSERT INTO test_registrations (user_id, test_id, test_date_id, registered_at)
+               VALUES (?,?,?,?)
+               ON CONFLICT(user_id, test_id, test_date_id) DO NOTHING""",
+            (uid, test["id"], test_date_id, recorded_at),
+        )
+        reg = db.execute(
+            "SELECT id FROM test_registrations WHERE user_id=? AND test_id=? AND test_date_id=?",
+            (uid, test["id"], test_date_id),
+        ).fetchone()
+        db.execute(
+            """INSERT INTO test_results
+               (test_registration_id, attended, passed, points, notes, recorded_at, recorded_by_id)
+               VALUES (?,1,1,?,'',?,?)
+               ON CONFLICT(test_registration_id) DO UPDATE SET passed=1, attended=1, points=excluded.points""",
+            (reg["id"], points, recorded_at, instructor_id),
+        )
+
+    # Two course instructors (selectable as a run's assigned instructor).
+    role("iris@test.local", participant=False, instructor=True)
+    role("ivan@test.local", participant=False, instructor=True)
+
+    # Participants.
+    for email in ("nora@test.local", "nick@test.local", "pam@test.local", "dana@test.local"):
+        role(email, participant=True, instructor=False)
+    # Staff user who is also a participant.
+    role("stan@test.local", participant=True, instructor=False)
+
+    # nora: enrolled in two runs, with test 1 passed in one and test 2 in the
+    # other, so her progress aggregates across runs (Requirement 9).
+    enroll("nora@test.local", "closed", 1)
+    enroll("nora@test.local", "open", 2)
+    pass_test("nora@test.local", "closed", 1, 0)
+    pass_test("nora@test.local", "open", 2, 1)
+
+    # nick: one run, one passed test — used by the move test (Requirement 10).
+    enroll("nick@test.local", "closed", 1)
+    pass_test("nick@test.local", "closed", 1, 0)
+
+    # stan: a staff-role participant enrolled in a real run — must never appear
+    # on that run's overview (Requirement 12).
+    enroll("stan@test.local", "closed", 1)
+
+    # pam and dana are enrolled through the UI by the tests.
+
+    for email in COHORT_EMAILS:
         uid = _get_id(db, "users", email=email)
         db.execute(
             """INSERT INTO privacy_consents (user_id, policy_version, ip_address, consent_given_at)
