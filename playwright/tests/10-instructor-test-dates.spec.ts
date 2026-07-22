@@ -112,8 +112,22 @@ test.describe.serial("Instructor — test dates", () => {
     await recordLink.click();
 
     // If there are registrations (carol), the form exists with a save button
-    const saveBtn = page.locator('[type="submit"]:has-text("Save"), [type="submit"]:has-text("Record")');
-    if (await saveBtn.isVisible()) {
+    // isVisible() does NOT retry: it answers about whatever is rendered at the instant
+    // it is called. click() returns as soon as the click is dispatched, and an
+    // implementation that navigates client-side has not rendered the new page yet — so
+    // this asks the PREVIOUS page whether it has a save button, gets "no", skips the
+    // block, and the test passes having asserted nothing at all. Measured on pacer-next:
+    // click() returned after 88 ms, the results page arrived after 931 ms.
+    //
+    // waitFor() retries. Use it for anything that follows an action, and treat the
+    // timeout — not an instantaneous answer — as "genuinely not there".
+    const saveBtn = page
+      .locator('[type="submit"]:has-text("Save"), [type="submit"]:has-text("Record")')
+      .first();
+    const hasSaveBtn = await saveBtn
+      .waitFor({ state: "visible", timeout: 10_000 })
+      .then(() => true, () => false);
+    if (hasSaveBtn) {
       await saveBtn.click();
       // Redirects back to the course runs page or shows a success message
       await expect(
