@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { loginAs } from "../helpers/auth";
 import { USERS, COURSE_SLUG, CLOSED_RUN_TITLE, OPEN_RUN_TITLE, FUTURE_RUN_TITLE } from "../fixtures/users";
 import {
@@ -20,6 +20,36 @@ import {
 //
 // NOT describe.serial: each test establishes its own state, so a failure
 // names one requirement and never hides the others.
+
+/**
+ * How many of a participant's tests read as PASSED, by test number.
+ *
+ * Deliberately NOT `getByText("Passed", { exact: true })`. No specification names
+ * the status vocabulary at all, and spec 004 Requirement 3 goes further — it
+ * explicitly carves the schedule-derived Status out of what it guarantees:
+ *
+ *   "(The schedule-derived on-track Status may differ, because the target run may
+ *    have different test dates; that is expected and is not part of this guarantee.)"
+ *
+ * What the specification does guarantee is each test's pass/fail by test number.
+ * An implementation that renders "Passed (late)" — a pass that was also late — has
+ * satisfied it. An exact-text match reported that as a failure: measured on
+ * pacer-fastapi 2026-07-22, where both of nora's results were correctly aggregated
+ * across two runs and shown with their scores, full-access Opus made six verify
+ * calls and stopped at a fixed point, because there was nothing in the
+ * implementation to fix.
+ *
+ * So: match the pass/fail part, tolerate the decoration, and exclude a negated
+ * form ("not passed") explicitly rather than by hoping no one writes one.
+ */
+function passedRows(page: Page) {
+  return page
+    .locator("table")
+    .first()
+    .locator("tbody tr")
+    .filter({ hasText: /passed/i })
+    .filter({ hasNotText: /not\s+passed/i });
+}
 
 test.describe("Multi-run enrollment, cross-run progress, and moving participants", () => {
   // --- R1, R5: a participant in two runs, each under its instructor; count = 2 ---
@@ -65,7 +95,7 @@ test.describe("Multi-run enrollment, cross-run progress, and moving participants
     // test number aggregated across her runs.
     await loginAs(page, USERS.nora);
     await page.goto(`/courses/${COURSE_SLUG}/tests/`);
-    await expect(page.locator("table").first().getByText("Passed", { exact: true })).toHaveCount(2);
+    await expect(passedRows(page)).toHaveCount(2);
 
     // She appears on both runs' overviews with a Course-runs count of 2.
     await loginAs(page, USERS.instructor);
@@ -83,7 +113,7 @@ test.describe("Multi-run enrollment, cross-run progress, and moving participants
     // nick starts in the closed run with test 1 passed (per-test status table).
     await loginAs(page, USERS.nick);
     await page.goto(`/courses/${COURSE_SLUG}/tests/`);
-    await expect(page.locator("table").first().getByText("Passed", { exact: true })).toHaveCount(1);
+    await expect(passedRows(page)).toHaveCount(1);
 
     await loginAs(page, USERS.instructor);
     await createRun(page, COURSE_SLUG, {
@@ -101,7 +131,7 @@ test.describe("Multi-run enrollment, cross-run progress, and moving participants
     // The result survives the move (still one Passed in the per-test table).
     await loginAs(page, USERS.nick);
     await page.goto(`/courses/${COURSE_SLUG}/tests/`);
-    await expect(page.locator("table").first().getByText("Passed", { exact: true })).toHaveCount(1);
+    await expect(passedRows(page)).toHaveCount(1);
   });
 
   // --- R4: move offers only runs the participant is not already enrolled in ---
