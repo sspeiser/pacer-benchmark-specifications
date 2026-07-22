@@ -22,8 +22,8 @@ never asked to make fails every agent uniformly and looks exactly like a capabil
 | `v0.3.0` | `001-v0.3.0-test-results-percentage` | 13 files | **once**, 2026-07-22 |
 | `v0.4.0` | `002-v0.4.0-course-run-identity` | 14 files | **once**, 2026-07-22 |
 | `v0.4.1` | `003-v0.4.1-instructor-run-pages` | 15 files | **once**, 2026-07-22 |
-| `v0.4.2` | `004-v0.4.2-multi-run-enrollment` | 16 files | **once**, 2026-07-22 |
-| `v0.4.3` | `005-v0.4.3-enrollment-permissions` | 17 files | **once**, 2026-07-22 |
+| `v0.4.2` | `004-v0.4.2-multi-run-enrollment` | 16 files | **twice**, 2026-07-22 |
+| `v0.4.3` | `005-v0.4.3-enrollment-permissions` | 17 files | **twice**, 2026-07-22 |
 
 ## Re-pointings
 
@@ -93,6 +93,47 @@ the experiment's sequence.
    - and **re-run every affected result**. Re-grading is not sufficient: the acceptance suite
      is fed back to the agent during a run, so it steers the agent's trajectory and cost, not
      just its score. A cohort graded by the old suite cannot be pooled with one graded by the new.
+
+### 2026-07-22 (second re-cut) — an exact Status text the specification excludes
+
+| Tag | Old SHA | New SHA | Backup |
+|---|---|---|---|
+| `v0.4.2` | `29c6da7b` | `cb9f22e0` | `pre-passedfix/v0.4.2` |
+| `v0.4.3` | `814f2e65` | `47076a8b` | `pre-passedfix/v0.4.3` |
+
+**Reason.** `16-multi-run-enrollment.spec.ts` asserted
+`getByText("Passed", { exact: true })` three times. No specification names the status
+vocabulary at all, and spec 004 Requirement 3 explicitly carves the schedule-derived
+Status out of what it guarantees: *"(The schedule-derived on-track Status may differ …
+that is expected and is not part of this guarantee.)"* What the specification does
+guarantee is each test's pass/fail by test number.
+
+`pacer-fastapi` renders a pass that was late as `Passed (late)`. Its results were
+correctly aggregated across two runs and shown with their scores — the requirement was
+met — and the exact-text match reported it as a failure. Full-access Opus made six
+verify calls and stopped at a fixed point (`no_progress`): with the test in plain sight
+there was nothing in the implementation to fix. That is the signature the decoupling
+rule names.
+
+Replaced by a `passedRows()` helper matching the pass/fail part, tolerating the
+schedule-derived decoration, and excluding a negated form explicitly.
+
+**Verified before the tags were moved**, on the four already-archived spec-004 commits:
+pacer-fastapi went 90/92 → 92/92 (twice), and pacer-go, pacer-django and
+pacer-django-untyped stayed at exactly 92/92 rather than rising — the check that the
+looser assertion had not been loosened into vacuity. Evidence in
+`pacer-experiments/results/injections.jsonl`, injection `passedfix`.
+
+**Affected results: all four spec-004 cells, re-run rather than re-graded.** Invariant 7
+was applied without exception, deliberately: re-grading was considered for the three that
+had passed — their feedback was provably identical under both suites — and rejected,
+because an exception applied quietly is how an invariant stops being one.
+
+**Still open, not fixed here:** the same file scopes with `page.locator("table").first()`,
+a DOM-position selector the decoupling rule forbids. It resolves to the right table on
+every stack measured so far, so it did not cause this failure. Fixing it properly means
+giving spec 004 a control contract that names the table — a separate decision with its own
+re-cut.
 
 ## Provenance
 
