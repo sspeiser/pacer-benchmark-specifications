@@ -1,0 +1,1309 @@
+# Java Programmierung Kurs
+# ===========================
+# Umfassender Java-Programmierkurs mit 24 Einheiten
+
+course:
+  title: "Java Programmierung"
+  slug: "java-programmierung"
+  description: |
+    Umfassender Kurs zur Java-Programmierung von den Grundlagen bis zu fortgeschrittenen Themen.
+    Dieser Kurs vermittelt alle wichtigen Konzepte der objektorientierten Programmierung,
+    funktionalen Programmierung und modernen Java-Entwicklung.
+
+# Units werden nach running_number sortiert
+units:
+  - running_number: 1
+    title: "Einführung in die Java-Programmierung, Variablen und Datentypen"
+
+    learning_goals:
+      - description: "Java-Programme lesen und ausführen"
+        display_order: 1
+      - description: "Den Einstiegspunkt eines Java-Programms (`main`) erkennen"
+        display_order: 2
+      - description: "Kompilieren vs. Ausführen erklären"
+        display_order: 3
+      - description: "Einfache Codeänderungen vorhersagen"
+        display_order: 4
+      - description: "Variablen und Zuweisungen lesen"
+        display_order: 5
+      - description: "Werte nach mehreren Zuweisungen nachverfolgen (Tracing)"
+        display_order: 6
+      - description: "Passende primitive Datentypen wählen"
+        display_order: 7
+      - description: "Einfache Ausdrücke implementieren"
+        display_order: 8
+
+    materials:
+      - title: "Einführung in die Java-Programmierung"
+        link: "https://sumint.hft-pages.io/programmieren/viewer?courses/2026-SS/Einfuehrung.md#1"
+        category: required
+        material_type: workbook
+        skill_level: basic
+        display_order: 1
+      - title: "Variablen und Datentypen"
+        link: "https://sumint.hft-pages.io/programmieren/viewer?courses/2026-SS/Variablen-und-Datentypen.md#1"
+        category: required
+        material_type: workbook
+        skill_level: basic
+        display_order: 2
+      - title: "Java Installation Guide"
+        link: "https://docs.oracle.com/en/java/javase/17/install/"
+        category: required
+        material_type: text
+        skill_level: basic
+        display_order: 3
+      - title: "Erste Schritte mit Java"
+        link: "https://dev.java/learn/getting-started/"
+        category: optional
+        material_type: text
+        skill_level: basic
+        display_order: 4
+      - title: "Geschichte von Java"
+        link: "https://www.oracle.com/java/technologies/language-environment.html"
+        category: optional
+        material_type: article
+        skill_level: basic
+        display_order: 5
+      - title: "Was ist Java"
+        link: "https://www.ibm.com/de-de/think/topics/java"
+        category: optional
+        material_type: article
+        skill_level: basic
+        display_order: 6
+      - title: "Learn Java in 15 Minutes"
+        link: "https://www.youtube.com/watch?v=b5l5UodFzMo"
+        category: optional
+        material_type: video
+        skill_level: basic
+        display_order: 7
+      - title: "Java Datentypen Übersicht"
+        link: "https://docs.oracle.com/javase/tutorial/java/nutsandbolts/datatypes.html"
+        category: required
+        material_type: text
+        skill_level: basic
+        display_order: 8
+      - title: "Variablen und Operatoren"
+        link: "https://dev.java/learn/numbers-strings/numbers/"
+        category: optional
+        material_type: text
+        skill_level: basic
+        display_order: 9
+      - title: "VARIABLEN in Java für Beginner"
+        link: "https://www.youtube.com/watch?v=C8hLep5UfYg"
+        category: optional
+        material_type: video
+        skill_level: basic
+        display_order: 10
+      - title: "Java Variables: Deklaration, Initialisierung, Typen und Beispiele"
+        link: "https://www.ionos.de/digitalguide/websites/web-entwicklung/java-variables/"
+        category: optional
+        material_type: article
+        skill_level: basic
+        display_order: 11
+      - title: "Was sind Variablen?"
+        link: "https://javabeginners.de/Grundlagen/Variablen.php"
+        category: optional
+        material_type: article
+        skill_level: basic
+        display_order: 12
+      - title: "Übungsaufgaben: Variablen"
+        link: "https://speiser.hft-pages.io/programmieraufgaben/programmieren-sumint/01-variablen"
+        category: required
+        material_type: exercise
+        skill_level: basic
+        display_order: 13
+
+  - running_number: 2
+    title: "Arrays und Kontrollfluss"
+
+    learning_goals:
+      - description: "Arrayzugriffe und Indizes nachvollziehen"
+        display_order: 1
+      - description: "Schleifen- und Verzweigungsabläufe tracen"
+        display_order: 2
+      - description: "Typische Fehler (z. B. Indexfehler) erkennen"
+        display_order: 3
+      - description: "Einfache Array-Algorithmen implementieren"
+        display_order: 4
+
+    materials:
+      - title: "Array und Kontrollfluss"
+        link: "https://sumint.hft-pages.io/programmieren/viewer?courses/2026-SS/Arrays-und-Kontrollfluss.md#1"
+        category: required
+        material_type: workbook
+        skill_level: basic
+        display_order: 1
+
+      - title: "Arrays in Java"
+        link: "https://docs.oracle.com/javase/tutorial/java/nutsandbolts/arrays.html"
+        category: required
+        material_type: text
+        skill_level: basic
+        display_order: 2
+
+      - title: "Kontrollstrukturen"
+        link: "https://docs.oracle.com/javase/tutorial/java/nutsandbolts/flow.html"
+        category: required
+        material_type: text
+        skill_level: basic
+        display_order: 3
+
+      - title: "Video: Programmieren lernen Java | Kontrollstrukturen - Strukturierte Programmierung"
+        link: "https://www.youtube.com/watch?v=S6Kr0UsLG-E"
+        category: optional
+        material_type: video
+        skill_level: basic
+        display_order: 4
+
+      - title: "Java Standard: Kontrollstrukturen"
+        link: "https://de.wikibooks.org/wiki/Java_Standard:_Kontrollstrukturen"
+        category: optional
+        material_type: article
+        skill_level: basic
+        display_order: 5
+
+      - title: "Kontrollstrukturen in Java – Verzweigungen und Schleifen erklärt"
+        link: "https://hack-deck.de/kontrollstrukturen-if-switch-while-for"
+        category: optional
+        material_type: article
+        skill_level: basic
+        display_order: 6
+
+      - title: "Übungsaufgaben: Arrays & Kontrollfluss"
+        link: "https://speiser.hft-pages.io/programmieraufgaben/programmieren-sumint/02-arrays-kontrollfluss"
+        category: required
+        material_type: exercise
+        skill_level: basic
+        display_order: 7
+
+  - running_number: 3
+    title: "Methoden und Strings"
+
+    learning_goals:
+      - description: "String-Klasse und wichtige Methoden verwenden"
+        display_order: 1
+      - description: "Methodenaufrufe nachvollziehen"
+        display_order: 2
+      - description: "`==` vs. `equals` korrekt anwenden"
+        display_order: 3
+      - description: "Methoden mit Parametern und Rückgabewerten erstellen"
+        display_order: 4
+      - description: "Konstruktoren implementieren"
+        display_order: 5
+
+    materials:
+      - title: "Methoden und Strings"
+        link: "https://sumint.hft-pages.io/programmieren/viewer?courses/2026-SS/Methoden-Strings.md#1"
+        category: required
+        material_type: workbook
+        skill_level: basic
+        display_order: 1
+
+      - title: "Methoden"
+        link: "https://docs.oracle.com/javase/tutorial/java/javaOO/methods.html"
+        category: required
+        material_type: text
+        skill_level: basic
+        display_order: 2
+
+      - title: "Strings in Java"
+        link: "https://docs.oracle.com/javase/tutorial/java/data/strings.html"
+        category: required
+        material_type: text
+        skill_level: basic
+        display_order: 3
+
+      - title: "Einfache Methoden - Funktionen in Java"
+        link: "https://www.youtube.com/watch?v=oSDtCcDXcTM"
+        category: optional
+        material_type: video
+        skill_level: intermediate
+        display_order: 4
+
+      - title: "Einfache Methoden (Mit Rückgabetyp) - Funktionen in Java 2"
+        link: "https://www.youtube.com/watch?v=qQ79aq7HZ-U"
+        category: optional
+        material_type: video
+        skill_level: intermediate
+        display_order: 5
+
+      - title: "Java Strings: Syntax, Funktionsweise und Methoden"
+        link: "https://www.ionos.de/digitalguide/websites/web-entwicklung/java-strings/"
+        category: optional
+        material_type: article
+        skill_level: intermediate
+        display_order: 6
+
+      - title: "Recursion in Java"
+        link: "https://www.baeldung.com/java-recursion"
+        category: optional
+        material_type: article
+        skill_level: intermediate
+        display_order: 7
+
+      - title: "Tail Recursion"
+        link: "https://www.geeksforgeeks.org/dsa/tail-recursion/"
+        category: optional
+        material_type: article
+        skill_level: intermediate
+        display_order: 8
+
+      - title: "Übungsaufgaben: Methoden & Strings"
+        link: "https://speiser.hft-pages.io/programmieraufgaben/programmieren-sumint/03-methoden-strings"
+        category: required
+        material_type: exercise
+        skill_level: basic
+        display_order: 9
+
+  - running_number: 4
+    title: "Java und Arbeit mit einer IDE"
+
+    learning_goals:
+      - description: "IDE-Funktionen gezielt nutzen"
+        display_order: 1
+      - description: "Code generieren und refaktorieren"
+        display_order: 2
+      - description: "Debugger einsetzen"
+        display_order: 3
+      - description: "Programmzustände schrittweise analysieren"
+        display_order: 4
+
+    materials:
+      - title: "Java und Arbeit mit einer IDE"
+        link: "https://sumint.hft-pages.io/programmieren/viewer?courses/2026-SS/IDE.md#1"
+        category: required
+        material_type: workbook
+        skill_level: intermediate
+        display_order: 1
+
+      - title: "Übungsaufgaben: IDE"
+        link: "https://speiser.hft-pages.io/programmieraufgaben/programmieren-sumint/04-IDE"
+        category: required
+        material_type: exercise
+        skill_level: intermediate
+        display_order: 2
+
+  - running_number: 5
+    title: "Klassen und Objekte"
+
+    learning_goals:
+      - description: "Objekt- vs. Wertsemantik unterscheiden"
+        display_order: 1
+      - description: "Einfache Klassen und Methoden schreiben"
+        display_order: 2
+
+    materials:
+      - title: "Klassen und Objekte"
+        link: "https://sumint.hft-pages.io/programmieren/viewer?courses/2026-SS/Klassen-Objekte.md#1"
+        category: required
+        material_type: workbook
+        skill_level: intermediate
+        display_order: 1
+
+      - title: "Übungsaufgaben: Klassen & Objekte"
+        link: "https://speiser.hft-pages.io/programmieraufgaben/programmieren-sumint/05-06-klassen-objekte"
+        category: required
+        material_type: exercise
+        skill_level: intermediate
+        display_order: 2
+
+      - title: "Java GRUNDLAGEN (Klassen & Objekte) - Java Programmieren Lernen"
+        link: "https://www.youtube.com/watch?v=7o-0IDEHs5M"
+        category: optional
+        material_type: video
+        skill_level: intermediate
+        display_order: 3
+
+      - title: "Public und Private in Java - Java Programmieren Lernen"
+        link: "https://www.youtube.com/watch?v=T05n0oumTl0"
+        category: optional
+        material_type: video
+        skill_level: intermediate
+        display_order: 4
+
+  - running_number: 6
+    title: "Kapselung"
+
+    learning_goals:
+      - description: "Kapselung erklären und korrekt anwenden"
+        display_order: 1
+      - description: "Getter und Setter mit sinnvoller Validierung implementieren"
+        display_order: 2
+
+    materials:
+      - title: "Kapselung"
+        link: "https://sumint.hft-pages.io/programmieren/viewer?courses/2026-SS/Kapselung.md#1"
+        category: required
+        material_type: workbook
+        skill_level: intermediate
+        display_order: 1
+
+      - title: "Java Encapsulation"
+        link: "https://www.datacamp.com/de/doc/java/encapsulation"
+        category: optional
+        material_type: article
+        skill_level: intermediate
+        display_order: 2
+
+      - title: "Kapselung in Java – Getter und Setter"
+        link: "https://www.geeksforgeeks.org/encapsulation-in-java/"
+        category: optional
+        material_type: article
+        skill_level: intermediate
+        display_order: 3
+
+      - title: "Übungsaufgaben: Klassen & Objekte"
+        link: "https://speiser.hft-pages.io/programmieraufgaben/programmieren-sumint/05-06-klassen-objekte"
+        category: required
+        material_type: exercise
+        skill_level: intermediate
+        display_order: 4
+
+  - running_number: 7
+    title: "Vererbung"
+    learning_goals:
+      - description: "Klassenhierarchien lesen"
+        display_order: 1
+      - description: "Überschreiben vs. Überladen unterscheiden"
+        display_order: 2
+      - description: "Polymorphie (dynamisches Binden) nachvollziehen"
+        display_order: 3
+      - description: "Einfache Vererbungsstrukturen implementieren"
+        display_order: 4
+    materials:
+      - title: "Vererbung"
+        link: "https://sumint.hft-pages.io/programmieren/viewer?courses/2026-SS/Vererbung.md#1"
+        category: required
+        material_type: workbook
+        skill_level: intermediate
+        display_order: 1
+
+      - title: "Vererbung in Java"
+        link: "https://docs.oracle.com/javase/tutorial/java/IandI/subclasses.html"
+        category: optional
+        material_type: text
+        skill_level: intermediate
+        display_order: 2
+
+      - title: "Zugriffsmodifikatoren"
+        link: "https://docs.oracle.com/javase/tutorial/java/javaOO/accesscontrol.html"
+        category: optional
+        material_type: text
+        skill_level: intermediate
+        display_order: 3
+
+      - title: "Java-Vererbung"
+        link: "https://programiz.de/java-programming/inheritance"
+        category: optional
+        material_type: article
+        skill_level: intermediate
+        display_order: 4
+
+      - title: "Übungsaufgaben: Vererbung"
+        link: "https://speiser.hft-pages.io/programmieraufgaben/programmieren-sumint/07-vererbung"
+        category: required
+        material_type: exercise
+        skill_level: intermediate
+        display_order: 5
+
+  - running_number: 8
+    title: "Abstrakte Klassen, Interfaces, geschachtelte Klassen"
+    learning_goals:
+      - description: "Abstraktionsebenen unterscheiden"
+        display_order: 1
+      - description: "Interface-Verträge lesen"
+        display_order: 2
+      - description: "Polymorphie (dynamisches Binden) nachvollziehen"
+        display_order: 3
+      - description: "Geeignete Abstraktionen entwerfen"
+        display_order: 4
+    materials:
+      - title: "Abstrakte Klassen, Interfaces und geschachtelte Klassen"
+        link: "https://sumint.hft-pages.io/programmieren/viewer?courses/2026-SS/Abstrakte-Klassen-Interfaces-geschachtelte-Klassen.md#1"
+        category: required
+        material_type: workbook
+        skill_level: intermediate
+        display_order: 1
+
+      - title: "Abstrakte Klassen"
+        link: "https://docs.oracle.com/javase/tutorial/java/IandI/abstract.html"
+        category: optional
+        material_type: text
+        skill_level: intermediate
+        display_order: 2
+
+      - title: "Interfaces in Java"
+        link: "https://docs.oracle.com/javase/tutorial/java/IandI/createinterface.html"
+        category: optional
+        material_type: text
+        skill_level: intermediate
+        display_order: 3
+
+      - title: "Geschachtelte Klassen"
+        link: "https://docs.oracle.com/javase/tutorial/java/javaOO/nested.html"
+        category: optional
+        material_type: text
+        skill_level: intermediate
+        display_order: 4
+
+      - title: "Abstrakte Klassen in Java"
+        link: "https://www.youtube.com/watch?v=2SdhcWeXqdA"
+        category: optional
+        material_type: video
+        skill_level: intermediate
+        display_order: 5
+
+      - title: "Java Abstraction"
+        link: "https://www.datacamp.com/de/doc/java/abstraction"
+        category: optional
+        material_type: text
+        skill_level: intermediate
+        display_order: 6
+
+      - title: "Abstrakte Klassen in Java (CodeGym)"
+        link: "https://codegym.cc/de/groups/posts/abstrakte-klassen-in-java"
+        category: optional
+        material_type: text
+        skill_level: intermediate
+        display_order: 7
+
+      - title: "Übungsaufgaben: Abstrakte Klassen & Interfaces"
+        link: "https://speiser.hft-pages.io/programmieraufgaben/programmieren-sumint/08-abstrakt-interfaces"
+        category: required
+        material_type: exercise
+        skill_level: intermediate
+        display_order: 8
+
+  - running_number: 9
+    title: "Collections und Maps"
+    learning_goals:
+      - description: "Collections unterscheiden und auswählen"
+        display_order: 1
+      - description: "Iteration und Zugriff nachvollziehen"
+        display_order: 2
+      - description: "Typische Laufzeitfehler vermeiden"
+        display_order: 3
+      - description: "Daten mit Collections und Maps verarbeiten"
+        display_order: 4
+
+    materials:
+      - title: "Collections und Maps"
+        link: "https://sumint.hft-pages.io/programmieren/viewer?courses/2026-SS/Collections-und-Maps.md#1"
+        category: required
+        material_type: workbook
+        skill_level: intermediate
+        display_order: 1
+
+      - title: "Collections Framework"
+        link: "https://docs.oracle.com/javase/tutorial/collections/intro/index.html"
+        category: optional
+        material_type: text
+        skill_level: intermediate
+        display_order: 2
+
+      - title: "List Interface"
+        link: "https://docs.oracle.com/javase/tutorial/collections/implementations/list.html"
+        category: optional
+        material_type: text
+        skill_level: intermediate
+        display_order: 3
+
+      - title: "Map Interface"
+        link: "https://docs.oracle.com/javase/tutorial/collections/implementations/map.html"
+        category: optional
+        material_type: text
+        skill_level: intermediate
+        display_order: 4
+
+      - title: "Java Collections Tutorial"
+        link: "https://www.youtube.com/watch?v=rH0winlka8A"
+        category: optional
+        material_type: video
+        skill_level: intermediate
+        display_order: 5
+
+      - title: "Übungsaufgaben: Collections"
+        link: "https://speiser.hft-pages.io/programmieraufgaben/programmieren-sumint/09-collections"
+        category: required
+        material_type: exercise
+        skill_level: intermediate
+        display_order: 6
+
+  - running_number: 10
+    title: "Exceptions"
+    learning_goals:
+      - description: "Exceptions vs. Errors unterscheiden"
+        display_order: 1
+      - description: "try/catch-Abläufe nachvollziehen"
+        display_order: 2
+      - description: "checked vs. unchecked Exceptions beurteilen"
+        display_order: 3
+      - description: "Einfache Exception-Behandlung implementieren"
+        display_order: 4
+    materials:
+      - title: "Exceptions"
+        link: "https://sumint.hft-pages.io/programmieren/viewer?courses/2026-SS/Exceptions.md#1"
+        category: required
+        material_type: workbook
+        skill_level: intermediate
+        display_order: 1
+
+      - title: "Exception Handling"
+        link: "https://docs.oracle.com/javase/tutorial/essential/exceptions/"
+        category: optional
+        material_type: text
+        skill_level: intermediate
+        display_order: 2
+
+      - title: "Eigene Exceptions"
+        link: "https://docs.oracle.com/javase/tutorial/essential/exceptions/creating.html"
+        category: optional
+        material_type: text
+        skill_level: intermediate
+        display_order: 3
+
+      - title: "Ausnahmebehandlung im Java-Tutorial"
+        link: "https://www.youtube.com/watch?v=1XAfapkBQjk"
+        category: optional
+        material_type: video
+        skill_level: intermediate
+        display_order: 4
+
+      - title: "Übungsaufgaben: Exceptions"
+        link: "https://speiser.hft-pages.io/programmieraufgaben/programmieren-sumint/10-exceptions"
+        category: required
+        material_type: exercise
+        skill_level: intermediate
+        display_order: 5
+
+  - running_number: 11
+    title: "Dateiverarbeitung und Datenströme"
+    learning_goals:
+      - description: "Stream-Typen unterscheiden (Byte- vs. Zeichenströme)"
+        display_order: 1
+      - description: "Datei-Ein- und -Ausgabe in gegebenem Code nachvollziehen"
+        display_order: 2
+      - description: "Ressourcen korrekt schließen (z. B. try-with-resources)"
+        display_order: 3
+      - description: "Einfache Dateioperationen (Lesen, Schreiben, Verarbeiten) implementieren"
+        display_order: 4
+
+    materials:
+      - title: "Dateiverarbeitung und Datenströme"
+        link: "https://sumint.hft-pages.io/programmieren/viewer?courses/2026-SS/Dateiverarbeitung-und-Datenstroeme.md#1"
+        category: required
+        material_type: workbook
+        skill_level: intermediate
+        display_order: 1
+
+      - title: "File I/O (NIO.2)"
+        link: "https://docs.oracle.com/javase/tutorial/essential/io/fileio.html"
+        category: optional
+        material_type: text
+        skill_level: intermediate
+        display_order: 2
+
+      - title: "Streams in Java"
+        link: "https://docs.oracle.com/javase/tutorial/essential/io/streams.html"
+        category: optional
+        material_type: text
+        skill_level: intermediate
+        display_order: 3
+
+      - title: "Try-with-resources"
+        link: "https://docs.oracle.com/javase/tutorial/essential/exceptions/tryResourceClose.html"
+        category: optional
+        material_type: text
+        skill_level: intermediate
+        display_order: 4
+
+      - title: "Input/Output in Java with Examples"
+        link: "https://www.geeksforgeeks.org/java/java-io-input-output-in-java-with-examples/"
+        category: optional
+        material_type: text
+        skill_level: intermediate
+        display_order: 5
+
+      - title: "Java - Files and I/O"
+        link: "https://www.tutorialspoint.com/java/java_files_io.htm"
+        category: optional
+        material_type: text
+        skill_level: intermediate
+        display_order: 6
+
+      - title: "Übungsaufgaben: Dateien"
+        link: "https://speiser.hft-pages.io/programmieraufgaben/programmieren-sumint/11-dateien"
+        category: required
+        material_type: exercise
+        skill_level: intermediate
+        display_order: 7
+
+  - running_number: 12
+    title: "Abschlussprojekt"
+    learning_goals:
+      - description: "Anforderungen analysieren"
+        display_order: 1
+      - description: "UML-Diagramme lesen und erstellen"
+        display_order: 2
+      - description: "Programmstruktur planen"
+        display_order: 3
+      - description: "Eine vollständige Anwendung umsetzen"
+        display_order: 4
+    materials:
+      - title: "Projektleitfaden"
+        link: "https://sumint.hft-pages.io/programmieren/viewer?courses/2026-SS/Abschlussprojekt.md#1"
+        category: required
+        material_type: workbook
+        skill_level: intermediate
+        display_order: 1
+
+  - running_number: 13
+    title: "Generics"
+    learning_goals:
+      - description: "Generischen Code lesen"
+        display_order: 1
+      - description: "Typfehler zur Compilezeit beurteilen"
+        display_order: 2
+      - description: "Raw Types vermeiden"
+        display_order: 3
+      - description: "Einfache generische Klassen und Methoden schreiben"
+        display_order: 4
+
+    materials:
+      - title: "Generics"
+        link: "https://sumint.hft-pages.io/programmieren/viewer?courses/2026-SS/Generics.md#1"
+        category: required
+        material_type: workbook
+        skill_level: intermediate
+        display_order: 1
+
+      - title: "Generics Tutorial"
+        link: "https://docs.oracle.com/javase/tutorial/java/generics/"
+        category: optional
+        material_type: text
+        skill_level: intermediate
+        display_order: 2
+
+      - title: "Bounded Type Parameters"
+        link: "https://docs.oracle.com/javase/tutorial/java/generics/bounded.html"
+        category: optional
+        material_type: text
+        skill_level: intermediate
+        display_order: 3
+
+      - title: "Wildcards"
+        link: "https://docs.oracle.com/javase/tutorial/java/generics/wildcards.html"
+        category: optional
+        material_type: text
+        skill_level: intermediate
+        display_order: 4
+
+      - title: "Übungsaufgaben: Generics"
+        link: "https://speiser.hft-pages.io/programmieraufgaben/programmieren-sumint/13-generics"
+        category: required
+        material_type: exercise
+        skill_level: intermediate
+        display_order: 5
+
+  - running_number: 14
+    title: "XML und JSON"
+
+    learning_goals:
+      - description: "XML- und JSON-Dokumentstrukturen lesen und interpretieren"
+        display_order: 1
+      - description: "Wohlgeformtheit und Schema-Validierung bei XML und JSON beurteilen"
+        display_order: 2
+      - description: "XML- und JSON-Schemata zur Strukturdefinition einsetzen"
+        display_order: 3
+      - description: "XML- und JSON-Daten in Java einlesen, verarbeiten und vergleichen"
+        display_order: 4
+
+    materials:
+      - title: "XML und JSON"
+        link: "https://sumint.hft-pages.io/programmieren/viewer?courses/2026-SS/XML-JSON.md#1"
+        category: required
+        material_type: workbook
+        skill_level: basic
+        display_order: 1
+
+      - title: "XML Grundlagen"
+        link: "https://www.w3schools.com/xml/"
+        category: optional
+        material_type: text
+        skill_level: basic
+        display_order: 2
+
+      - title: "XML Processing in Java"
+        link: "https://docs.oracle.com/javase/tutorial/jaxp/"
+        category: optional
+        material_type: text
+        skill_level: intermediate
+        display_order: 3
+
+      - title: "DOM vs SAX"
+        link: "https://www.baeldung.com/java-xml-processing"
+        category: optional
+        material_type: article
+        skill_level: intermediate
+        display_order: 4
+
+      - title: "JSON Grundlagen"
+        link: "https://www.w3schools.com/js/js_json_intro.asp"
+        category: optional
+        material_type: text
+        skill_level: basic
+        display_order: 5
+
+      - title: "JSON Schema"
+        link: "https://json-schema.org/learn/getting-started-step-by-step"
+        category: optional
+        material_type: text
+        skill_level: intermediate
+        display_order: 6
+
+      - title: "Jackson ObjectMapper – Java JSON Tutorial"
+        link: "https://www.baeldung.com/jackson-object-mapper-tutorial"
+        category: optional
+        material_type: article
+        skill_level: intermediate
+        display_order: 7
+
+      - title: "XML vs JSON – Vergleich"
+        link: "https://www.baeldung.com/java-json-vs-xml"
+        category: optional
+        material_type: article
+        skill_level: basic
+        display_order: 8
+
+      - title: "Übungsaufgaben: XML und JSON"
+        link: "https://speiser.hft-pages.io/programmieraufgaben/programmieren-sumint/14-xml-json"
+        category: required
+        material_type: exercise
+        skill_level: intermediate
+        display_order: 9
+
+  - running_number: 15
+    title: "Deployment"
+
+    learning_goals:
+      - description: "JAR-Dateien erstellen und konfigurieren"
+        display_order: 1
+      - description: "Maven-Standardprojektstruktur und pom.xml verstehen"
+        display_order: 2
+      - description: "Build-Prozesse mit mvn clean package nachvollziehen"
+        display_order: 3
+      - description: "Dependencies verwalten und reproduzierbare Builds einordnen"
+        display_order: 4
+      - description: "Ressourcen (z. B. src/main/resources) und Classpath korrekt verwenden"
+        display_order: 5
+
+    materials:
+      - title: "Deployment in Java"
+        link: "https://sumint.hft-pages.io/programmieren/viewer?courses/2026-SS/Deployment.md#1"
+        category: required
+        material_type: workbook
+        skill_level: intermediate
+        display_order: 1
+
+      - title: "Creating JAR Files"
+        link: "https://docs.oracle.com/javase/tutorial/deployment/jar/"
+        category: optional
+        material_type: text
+        skill_level: intermediate
+        display_order: 2
+
+      - title: "Maven Tutorial"
+        link: "https://maven.apache.org/guides/getting-started/"
+        category: optional
+        material_type: text
+        skill_level: intermediate
+        display_order: 3
+
+      - title: "Gradle Basics"
+        link: "https://docs.gradle.org/current/userguide/userguide.html"
+        category: optional
+        material_type: text
+        skill_level: intermediate
+        display_order: 4
+
+      - title: "Übungsaufgaben: Deployment"
+        link: "https://speiser.hft-pages.io/programmieraufgaben/programmieren-sumint/15-deployment"
+        category: required
+        material_type: exercise
+        skill_level: intermediate
+        display_order: 5
+
+  - running_number: 16
+    title: "Internationalisierung, Lokalisierung, Formatierung, Pattern Matching, RegEx"
+
+    learning_goals:
+      - description: "Internationalisierung (i18n) mit ResourceBundles umsetzen"
+        display_order: 1
+      - description: "Datums-, Zahlen- und Textformatierung mit Format-Klassen anwenden"
+        display_order: 2
+      - description: "Reguläre Ausdrücke formulieren und mit Pattern und Matcher anwenden"
+        display_order: 3
+      - description: "Unterschied zwischen matches() und find() sowie Gruppen und Quantifizierer (greedy/nongreedy) erklären"
+        display_order: 4
+
+    materials:
+      - title: "Internationalisierung und Lokalisierung - Reguläre Ausdrücke und Pattern-Matching"
+        link: "https://sumint.hft-pages.io/programmieren/viewer?courses/2026-SS/Internationalisierung-Lokalisierung-Formatierung-PatternMatching-RegEx.md#1"
+        category: required
+        material_type: workbook
+        skill_level: intermediate
+        display_order: 1
+
+      - title: "Internationalisierung"
+        link: "https://docs.oracle.com/javase/tutorial/i18n/"
+        category: optional
+        material_type: text
+        skill_level: intermediate
+        display_order: 2
+
+      - title: "Date and Time Formatting"
+        link: "https://docs.oracle.com/javase/tutorial/i18n/format/dateFormat.html"
+        category: optional
+        material_type: text
+        skill_level: intermediate
+        display_order: 3
+
+      - title: "Regular Expressions"
+        link: "https://docs.oracle.com/javase/tutorial/essential/regex/"
+        category: optional
+        material_type: text
+        skill_level: intermediate
+        display_order: 4
+
+      - title: "Übungsaufgaben: Internationalisierung, Lokalisierung, Formatierung, PatternMatching, RegEx"
+        link: "https://speiser.hft-pages.io/programmieraufgaben/programmieren-sumint/16-internationalisierung"
+        category: required
+        material_type: exercise
+        skill_level: intermediate
+        display_order: 5
+
+  - running_number: 17
+    title: "Funktionale Programmierung 1"
+    learning_goals:
+      - description: "Lambdas lesen und schreiben"
+        display_order: 1
+      - description: "Funktionale Schnittstellen zuordnen"
+        display_order: 2
+      - description: "Anonyme Klassen und Lambdas vergleichen"
+        display_order: 3
+      - description: "Methodenreferenzen anwenden"
+        display_order: 4
+
+    materials:
+      - title: "Funktionale Programmierung 1"
+        link: "https://sumint.hft-pages.io/programmieren/viewer?courses/2026-SS/Funktionale-Programmierung-1.md#1"
+        category: required
+        material_type: workbook
+        skill_level: intermediate
+        display_order: 1
+
+      - title: "Lambda Expressions"
+        link: "https://docs.oracle.com/javase/tutorial/java/javaOO/lambdaexpressions.html"
+        category: optional
+        material_type: text
+        skill_level: intermediate
+        display_order: 2
+
+      - title: "Functional Interfaces"
+        link: "https://www.baeldung.com/java-8-functional-interfaces"
+        category: optional
+        material_type: article
+        skill_level: intermediate
+        display_order: 3
+
+      - title: "Method References"
+        link: "https://docs.oracle.com/javase/tutorial/java/javaOO/methodreferences.html"
+        category: optional
+        material_type: text
+        skill_level: intermediate
+        display_order: 4
+
+      - title: "Übungsaufgaben: Funktionale Programmierung 1"
+        link: "https://speiser.hft-pages.io/programmieraufgaben/programmieren-sumint/17-funktionale-programmierung-1"
+        category: required
+        material_type: exercise
+        skill_level: intermediate
+        display_order: 5
+
+  - running_number: 18
+    title: "Funktionale Programmierung 2"
+    learning_goals:
+      - description: "Stream-Pipelines nachvollziehen"
+        display_order: 1
+      - description: "Zwischen- und Endoperationen unterscheiden"
+        display_order: 2
+      - description: "Funktionale Datenverarbeitung mit Streams implementieren"
+        display_order: 3
+      - description: "Performance-Aspekte (z. B. Reihenfolge, parallel) beurteilen"
+        display_order: 4
+    materials:
+      - title: "Funktionale Programmierung 2"
+        link: "https://sumint.hft-pages.io/programmieren/viewer?courses/2026-SS/Funktionale-Programmierung-2.md#1"
+        category: required
+        material_type: workbook
+        skill_level: intermediate
+        display_order: 1
+
+      - title: "Stream API"
+        link: "https://docs.oracle.com/javase/8/docs/api/java/util/stream/Stream.html"
+        category: optional
+        material_type: text
+        skill_level: intermediate
+        display_order: 2
+
+      - title: "Processing Data with Streams"
+        link: "https://docs.oracle.com/javase/tutorial/collections/streams/"
+        category: optional
+        material_type: text
+        skill_level: intermediate
+        display_order: 3
+
+      - title: "Collectors in Java"
+        link: "https://www.baeldung.com/java-8-collectors"
+        category: optional
+        material_type: article
+        skill_level: intermediate
+        display_order: 4
+
+      - title: "Übungsaufgaben: Funktionale Programmierung 2"
+        link: "https://speiser.hft-pages.io/programmieraufgaben/programmieren-sumint/18-funktionale-programmierung-2"
+        category: required
+        material_type: exercise
+        skill_level: intermediate
+        display_order: 5
+
+  - running_number: 19
+    title: "GUI-Programmierung"
+    learning_goals:
+      - description: "Ereignisgesteuerte Programme lesen"
+        display_order: 1
+      - description: "Layout-Manager unterscheiden"
+        display_order: 2
+      - description: "Listener- und Event-Abläufe nachvollziehen"
+        display_order: 3
+      - description: "Einfache GUIs implementieren"
+        display_order: 4
+    materials:
+      - title: "GUI-Programmierung"
+        link: "https://sumint.hft-pages.io/programmieren/viewer?courses/2026-SS/GUI-Programmierung.md#1"
+        category: required
+        material_type: workbook
+        skill_level: intermediate
+        display_order: 1
+
+      - title: "javax.swing"
+        link: "https://docs.oracle.com/javase/8/docs/api/index.html?javax/swing/package-summary.html"
+        category: required
+        material_type: text
+        skill_level: intermediate
+        display_order: 2
+
+      - title: "Java Swing Tutorial"
+        link: "https://docs.oracle.com/javase/tutorial/uiswing/"
+        category: required
+        material_type: text
+        skill_level: intermediate
+        display_order: 3
+
+      - title: "Layout Manager in Swing"
+        link: "https://docs.oracle.com/javase/tutorial/uiswing/layout/visual.html"
+        category: optional
+        material_type: text
+        skill_level: intermediate
+        display_order: 4
+
+      - title: "Event Handling in Swing"
+        link: "https://docs.oracle.com/javase/tutorial/uiswing/events/index.html"
+        category: optional
+        material_type: text
+        skill_level: intermediate
+        display_order: 5
+
+      - title: "Swing Components"
+        link: "https://docs.oracle.com/javase/tutorial/uiswing/components/index.html"
+        category: optional
+        material_type: text
+        skill_level: intermediate
+        display_order: 6
+
+      - title: "Übungsaufgaben: GUI-Programmierung"
+        link: "https://speiser.hft-pages.io/programmieraufgaben/programmieren-sumint/19-gui-programmierung"
+        category: required
+        material_type: exercise
+        skill_level: intermediate
+        display_order: 7
+
+  - running_number: 20
+    title: "Unit-Tests"
+
+    learning_goals:
+      - description: "Bedeutung und Ziel von Unit-Tests erklären"
+        display_order: 1
+      - description: "JUnit 5 Tests mit Assertions und Annotationen schreiben"
+        display_order: 2
+      - description: "Test-Lifecycle (z. B. @BeforeEach, @AfterEach) verstehen und anwenden"
+        display_order: 3
+      - description: "Teststruktur und Projektorganisation für Tests nachvollziehen"
+        display_order: 4
+      - description: "Grundidee von Test-Driven Development (Red–Green–Refactor) erklären"
+        display_order: 5
+
+    materials:
+      - title: "Unit-Tests mit JUnit 5"
+        link: "https://sumint.hft-pages.io/programmieren/viewer?courses/2026-SS/Unit-Tests.md#1"
+        category: required
+        material_type: workbook
+        skill_level: intermediate
+        display_order: 1
+
+      - title: "JUnit 5 User Guide"
+        link: "https://junit.org/junit5/docs/current/user-guide/"
+        category: required
+        material_type: text
+        skill_level: intermediate
+        display_order: 2
+
+      - title: "JUnit Tutorial"
+        link: "https://www.baeldung.com/junit-5"
+        category: required
+        material_type: article
+        skill_level: intermediate
+        display_order: 3
+
+      - title: "Test-Driven Development"
+        link: "https://www.baeldung.com/java-test-driven-development"
+        category: optional
+        material_type: article
+        skill_level: intermediate
+        display_order: 4
+
+      - title: "Übungsaufgaben: Unit-Tests"
+        link: "https://speiser.hft-pages.io/programmieraufgaben/programmieren-sumint/20-unit-tests"
+        category: required
+        material_type: exercise
+        skill_level: intermediate
+        display_order: 5
+
+  - running_number: 21
+    title: "HTML und CSS"
+    learning_goals:
+      - description: "HTML-Dokumentstrukturen lesen und interpretieren"
+        display_order: 1
+      - description: "Typische HTML-Elemente und Attribute korrekt einsetzen"
+        display_order: 2
+      - description: "CSS-Selektoren und Stilregeln auf HTML-Strukturen anwenden"
+        display_order: 3
+      - description: "Einfache Webseiten mit HTML und CSS strukturieren und gestalten"
+        display_order: 4
+
+    materials:
+      - title: "HTML und CSS"
+        link: "https://sumint.hft-pages.io/programmieren/viewer?courses/2026-SS/HTML-CSS.md#1"
+        category: required
+        material_type: workbook
+        skill_level: intermediate
+        display_order: 1
+
+      - title: "MDN: HTML Grundlagen"
+        link: "https://developer.mozilla.org/de/docs/Learn_web_development/Core/Structuring_content"
+        category: optional
+        material_type: text
+        skill_level: basic
+        display_order: 2
+
+      - title: "MDN: CSS Grundlagen"
+        link: "https://developer.mozilla.org/de/docs/Learn_web_development/Core/Styling_basics"
+        category: optional
+        material_type: text
+        skill_level: basic
+        display_order: 3
+
+      - title: "web.dev: Learn HTML"
+        link: "https://web.dev/learn/html/"
+        category: optional
+        material_type: text
+        skill_level: basic
+        display_order: 4
+
+      - title: "web.dev: Learn CSS"
+        link: "https://web.dev/learn/css/"
+        category: optional
+        material_type: text
+        skill_level: intermediate
+        display_order: 5
+
+      - title: "W3Schools: HTML Tutorial"
+        link: "https://www.w3schools.com/html/"
+        category: optional
+        material_type: text
+        skill_level: basic
+        display_order: 6
+
+      - title: "W3Schools: CSS Tutorial"
+        link: "https://www.w3schools.com/css/"
+        category: optional
+        material_type: text
+        skill_level: basic
+        display_order: 7
+
+      - title: "Übungsaufgaben: HTML und CSS"
+        link: "https://speiser.hft-pages.io/programmieraufgaben/programmieren-sumint/21-html-css"
+        category: required
+        material_type: exercise
+        skill_level: intermediate
+        display_order: 8
+
+  - running_number: 22
+    title: "JavaScript"
+    learning_goals:
+      - description: "JavaScript-Code zur Manipulation von HTML-Dokumenten lesen"
+        display_order: 1
+      - description: "DOM-Elemente auswählen und verändern"
+        display_order: 2
+      - description: "Ereignisse (z. B. Klicks) erkennen und verarbeiten"
+        display_order: 3
+      - description: "Einfache interaktive Webfunktionen implementieren"
+        display_order: 4
+
+    materials:
+      - title: "JavaScript"
+        link: "https://sumint.hft-pages.io/programmieren/viewer?courses/2026-SS/JavaScript.md#1"
+        category: required
+        material_type: workbook
+        skill_level: intermediate
+        display_order: 1
+
+      - title: "MDN: JavaScript Guide"
+        link: "https://developer.mozilla.org/de/docs/Web/JavaScript/Guide"
+        category: optional
+        material_type: text
+        skill_level: basic
+        display_order: 2
+
+      - title: "javascript.info – The Modern JavaScript Tutorial"
+        link: "https://javascript.info/"
+        category: optional
+        material_type: text
+        skill_level: basic
+        display_order: 3
+
+      - title: "Eloquent JavaScript (freies Online-Buch)"
+        link: "https://eloquentjavascript.net/"
+        category: optional
+        material_type: text
+        skill_level: intermediate
+        display_order: 4
+
+      - title: "W3Schools: JavaScript Tutorial"
+        link: "https://www.w3schools.com/js/"
+        category: optional
+        material_type: text
+        skill_level: basic
+        display_order: 5
+
+      - title: "Übungsaufgaben: JavaScript"
+        link: "https://speiser.hft-pages.io/programmieraufgaben/programmieren-sumint/22-javascript"
+        category: required
+        material_type: exercise
+        skill_level: intermediate
+        display_order: 6
+
+  - running_number: 23
+    title: "PHP"
+    learning_goals:
+      - description: "Client-Server-Abläufe von Webanwendungen nachvollziehen"
+        display_order: 1
+      - description: "Formulardaten mit PHP empfangen und verarbeiten"
+        display_order: 2
+      - description: "Serverseitige Logik zur dynamischen HTML-Erzeugung implementieren"
+        display_order: 3
+      - description: "Einfache Datenverarbeitung auf dem Server umsetzen"
+        display_order: 4
+
+    materials:
+      - title: "PHP"
+        link: "https://sumint.hft-pages.io/programmieren/viewer?courses/2026-SS/PHP.md#1"
+        category: required
+        material_type: workbook
+        skill_level: intermediate
+        display_order: 1
+
+      - title: "PHP Manual"
+        link: "https://www.php.net/manual/de/"
+        category: optional
+        material_type: text
+        skill_level: basic
+        display_order: 2
+
+      - title: "PHP: The Right Way"
+        link: "https://phptherightway.com/"
+        category: optional
+        material_type: text
+        skill_level: intermediate
+        display_order: 3
+
+      - title: "W3Schools: PHP Tutorial"
+        link: "https://www.w3schools.com/php/"
+        category: optional
+        material_type: text
+        skill_level: basic
+        display_order: 4
+
+      - title: "Übungsaufgaben: PHP"
+        link: "https://speiser.hft-pages.io/programmieraufgaben/programmieren-sumint/23-php"
+        category: required
+        material_type: exercise
+        skill_level: intermediate
+        display_order: 5
+
+  - running_number: 24
+    title: "Webprojekt"
+    learning_goals:
+      - description: "Anforderungen einer einfachen Webanwendung analysieren"
+        display_order: 1
+      - description: "Client- und Serverkomponenten sinnvoll strukturieren"
+        display_order: 2
+      - description: "HTML, JavaScript und PHP zu einer funktionierenden Anwendung integrieren"
+        display_order: 3
+      - description: "Eine vollständige kleine Webanwendung implementieren"
+        display_order: 4
+
+    materials:
+      - title: "Webprojekt"
+        link: "https://sumint.hft-pages.io/programmieren/viewer?courses/2026-SS/Webprojekt.md#1"
+        category: required
+        material_type: workbook
+        skill_level: intermediate
+        display_order: 1
+
+# Tests - nach jedem 4. Unit ein Test (6 Tests insgesamt für 24 Units)
+tests:
+  - running_number: 1
+    title: "Java Grundlagen"
+    description: "Test über Units 1-4 (Einführung/Variablen, Arrays/Kontrollfluss, Methoden/Strings)"
+    after_unit_number: 4
+  - running_number: 2
+    title: "Rekursion und OOP"
+    description: "Test über Units 5-8 (Klassen/Objekte, Kapselung, Vererbung, Abstraktion)"
+    after_unit_number: 8
+  - running_number: 3
+    title: "Programmierprojekt"
+    description: "Projektarbeit (Java)"
+    after_unit_number: 12
+  - running_number: 4
+    title: "Fortgeschrittene Konzepte"
+    description: "Test über Units 13-16 (Generics, XML, i18n/RegEx)"
+    after_unit_number: 16
+  - running_number: 5
+    title: "Testing und Funktionale Programmierung"
+    description: "Test über Units 17-20 (Funktionale Programmierung 1+2, GUI-Programmierung, Unit-Tests)"
+    after_unit_number: 20
+  - running_number: 6
+    title: "Webprojekt"
+    description: "Projektarbeit (Webprojekt)"
+    after_unit_number: 24

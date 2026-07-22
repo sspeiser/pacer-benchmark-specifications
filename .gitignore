@@ -1,0 +1,9 @@
+node_modules/
+playwright/node_modules/
+playwright/test-results/
+playwright/playwright-report/
+playwright/fixtures/runs.generated.json
+*.db
+*.sqlite3
+__pycache__/
+.venv/

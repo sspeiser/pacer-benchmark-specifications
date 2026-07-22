@@ -1,0 +1,776 @@
+#!/usr/bin/env -S uv run
+# /// script
+# requires-python = ">=3.12"
+# dependencies = [
+#   "bcrypt",
+#   "pyyaml",
+# ]
+# ///
+"""
+Fixture loader
+==============
+Creates the deterministic test data the Playwright suite asserts against, in
+any Pacer SQLite database.
+
+This script is technology-agnostic: it talks to the database, never to the
+application. It takes exactly two things it cannot infer:
+
+  --db             where the SQLite file lives (an implementation detail of
+                   whatever you are seeding — this script has no opinion)
+  --password-hash  which algorithm to hash the fixture users' passwords with,
+                   so the implementation's own login flow can verify them
+
+Everything else is fixed by the fixtures themselves.
+
+Usage
+-----
+  seed.py --db /path/to/app.db --password-hash bcrypt
+  seed.py --db /path/to/app.db --password-hash pbkdf2_sha256
+
+Every fixture user's password is 'testpass' (see playwright/fixtures/users.ts).
+
+Choosing --password-hash
+------------------------
+Pick the algorithm your implementation's password verification already
+understands. Two are supported, covering the common cases:
+
+  bcrypt          cost 12. The default choice for most stacks.
+  pbkdf2_sha256   870,000 iterations, in the '$'-delimited encoding used by
+                  frameworks that ship PBKDF2 password hashing out of the box
+                  (notably Python web frameworks).
+
+If your implementation uses neither, add a make_*() function below and a
+choice to --password-hash. That is the *only* dimension along which this
+script is allowed to vary per implementation; if you find yourself wanting to
+branch on anything else, the divergence belongs in the implementation, not
+here.
+
+Schema
+------
+The fixtures are written straight into the tables defined by
+specs/000-v0.2.0-baseline/schema.sql. The target database must be in that
+(baseline) shape — see assert_baseline_schema() for why this is checked rather
+than adapted to.
+
+Requirements
+------------
+  bcrypt (only when --password-hash bcrypt), pyyaml. PBKDF2 uses stdlib hashlib.
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import hashlib
+import json
+import secrets
+import sqlite3
+import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+YAML_PATH = Path(__file__).parent.parent / "fixtures" / "java-programming.yaml"
+RUNS_MANIFEST_PATH = Path(__file__).parent.parent / "fixtures" / "runs.generated.json"
+PASSWORD = "testpass"
+
+
+# ---------------------------------------------------------------------------
+# Course-run schedule — relative to today, never absolute
+#
+# The suite asserts on *temporal* facts: one run is over, one is underway with
+# every test date behind it, one has not started and still accepts test
+# registrations. Those are relationships to "now", so they have to be seeded
+# relative to now.
+#
+# They used to be hardcoded calendar dates (Fall 2025 / Spring 2026 / Fall 2026,
+# with the future run's test dates on 15 and 29 August 2026). That is a fuse. On
+# 30 August 2026 the "future" run silently becomes the past, registration
+# deadlines lapse, and a dozen tests begin failing for no reason but the
+# calendar — against every implementation at once, looking exactly like a real
+# regression. Nobody would have been touching this code that week.
+#
+# The offsets below reproduce the previous fixtures exactly as they stood on
+# 2026-07-13, so no assertion changes meaning; they are simply expressed as
+# distances from today instead of points in a specific year.
+# ---------------------------------------------------------------------------
+
+RUN_OFFSETS = {
+    # key       start (days from today)   end (days from today)   enrollment_open   test-date weeks
+    "closed": {"start": -375, "end": -190, "enrollment_open": 0, "weeks": [3, 5, 9, 11, 13, 14]},
+    "open":   {"start": -193, "end": +171, "enrollment_open": 1, "weeks": [3, 5, 9, 11, 13, 14]},
+    "future": {"start":  +19, "end": +171, "enrollment_open": 1, "weeks": [3, 5]},
+}
+
+
+def _season(d: "datetime.date") -> str:
+    return "Spring" if d.month <= 6 else "Fall"
+
+
+def run_schedule(today: "datetime.date | None" = None) -> dict[str, dict]:
+    """
+    The three course runs, dated from today and titled after the season they
+    start in. The ~6-month spacing guarantees the three titles are always
+    distinct, so they remain usable as the natural key the fixtures and the
+    tests agree on.
+    """
+    today = today or datetime.now(timezone.utc).date()
+    schedule = {}
+    for key, off in RUN_OFFSETS.items():
+        start = today + timedelta(days=off["start"])
+        end = today + timedelta(days=off["end"])
+        schedule[key] = {
+            "title": f"{_season(start)} {start.year}",
+            "start": start.isoformat(),
+            "end": end.isoformat(),
+            "enrollment_open": off["enrollment_open"],
+            "weeks": off["weeks"],
+        }
+    titles = [r["title"] for r in schedule.values()]
+    if len(set(titles)) != len(titles):
+        raise RuntimeError(f"course-run titles collided: {titles} — the offsets in RUN_OFFSETS must stay ~6 months apart")
+    return schedule
+
+
+def write_runs_manifest(schedule: dict[str, dict]) -> None:
+    """
+    Publish what was actually seeded, for the Playwright fixtures to read.
+
+    The tests need to know which run is which by title, and the titles now move
+    with the calendar. Deriving them a second time in TypeScript would be two
+    implementations of one rule, free to disagree at a month boundary — so the
+    seeder, which is the thing that actually created the rows, states what it
+    did and the tests read it. One source of truth.
+    """
+    RUNS_MANIFEST_PATH.write_text(json.dumps(
+        {"seeded_on": datetime.now(timezone.utc).date().isoformat(), **schedule},
+        indent=2,
+    ) + "\n")
+
+# The scale each test is graded on: tests 1, 2, 4 and 5 are out of 60 points,
+# tests 3 and 6 out of 30. Nothing in the schema records this — a points value
+# carries no notion of what it was out of. That is not an oversight in the
+# fixtures, it is the actual state of the world at v0.2.0, and it is precisely
+# what makes a bare points value uninterpretable.
+TEST_MAX_POINTS = {1: 60, 2: 60, 3: 30, 4: 60, 5: 60, 6: 30}
+
+# Carol's recorded points, each on its own test's scale. Every value is a score
+# that could really have been awarded: within its test's maximum, comfortably
+# passing, and distinct from the others. The six span both scales, so anything
+# derived from them can be checked against a known expected value in each
+# bucket rather than only in the 60-point one.
+#
+#   test 1: 45/60      test 3: 24/30      test 5: 57/60
+#   test 2: 51/60      test 4: 42/60      test 6: 27/30
+CAROL_TEST_POINTS = {1: 45, 2: 51, 3: 24, 4: 42, 5: 57, 6: 27}
+
+
+# ---------------------------------------------------------------------------
+# Password hashing
+# ---------------------------------------------------------------------------
+
+def make_pbkdf2_sha256(password: str) -> str:
+    """PBKDF2-SHA256, in the '$'-delimited algorithm$iterations$salt$hash encoding."""
+    iterations = 870000
+    salt = secrets.token_hex(16)
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode(), salt.encode(), iterations)
+    h = base64.b64encode(dk).decode()
+    return f"pbkdf2_sha256${iterations}${salt}${h}"
+
+
+def make_bcrypt(password: str) -> str:
+    try:
+        import bcrypt  # type: ignore[import]
+    except ImportError:
+        sys.exit("--password-hash bcrypt needs the bcrypt package. Run: pip install bcrypt")
+    hashed: bytes = bcrypt.hashpw(password.encode(), bcrypt.gensalt(rounds=12))
+    return hashed.decode()
+
+
+PASSWORD_HASHES = {
+    "bcrypt": make_bcrypt,
+    "pbkdf2_sha256": make_pbkdf2_sha256,
+}
+
+
+def make_password(password: str, algorithm: str) -> str:
+    return PASSWORD_HASHES[algorithm](password)
+
+
+# ---------------------------------------------------------------------------
+# YAML loading
+# ---------------------------------------------------------------------------
+
+def load_course_yaml() -> dict:
+    try:
+        import yaml  # type: ignore[import]
+    except ImportError:
+        sys.exit("pyyaml package required. Run: pip install pyyaml")
+    with open(YAML_PATH) as f:
+        return yaml.safe_load(f)
+
+
+# ---------------------------------------------------------------------------
+# Seed
+# ---------------------------------------------------------------------------
+
+def seed(db_path: str, password_hash: str) -> None:
+    db = sqlite3.connect(db_path)
+    db.execute("PRAGMA foreign_keys = ON")
+    db.row_factory = sqlite3.Row
+
+    print(f"Seeding {db_path} (password-hash={password_hash}) ...")
+
+    assert_baseline_schema(db)
+
+    data = load_course_yaml()
+    course_data = data["course"]
+    units_data = data.get("units", [])
+    tests_data = data.get("tests", [])
+
+    schedule = run_schedule()
+    print("Course runs (dated relative to today):")
+    for key, run in schedule.items():
+        print(f"  {key:7s} {run['title']:12s} {run['start']} -> {run['end']}")
+
+    with db:
+        _seed_course(db, course_data, units_data, tests_data)
+        _seed_course_runs(db, schedule)
+        _seed_test_dates(db, schedule)
+        _seed_users(db, password_hash)
+        _reset_test_state(db, schedule)   # wipe test-modified state before re-seeding
+        _seed_test_dates(db, schedule)    # _reset_test_state wipes the future run's dates; re-add them
+        _seed_enrollments(db, schedule)
+        _seed_progress(db)
+        _seed_carol_test_results(db, schedule)
+        _seed_access_requests(db)
+        _seed_consent(db)
+
+    write_runs_manifest(schedule)
+    db.close()
+    print(f"Done. Wrote {RUNS_MANIFEST_PATH.name} for the Playwright fixtures.")
+
+
+def _get_id(db: sqlite3.Connection, table: str, **where: object) -> int:
+    col, val = next(iter(where.items()))
+    row = db.execute(f"SELECT id FROM {table} WHERE {col} = ?", (val,)).fetchone()
+    if row is None:
+        raise RuntimeError(f"Row not found in {table} where {col}={val!r}")
+    return int(row["id"])
+
+
+def assert_baseline_schema(db: sqlite3.Connection) -> None:
+    """
+    Refuse to seed anything but a v0.2.0-shaped database.
+
+    Fixtures are always the *baseline* state of the world. A spec that changes
+    what is stored (specs/001-v0.3.0-test-results-percentage is the first) is
+    satisfied by the implementation migrating this data forward — so the
+    correct order is always: create the baseline schema, seed it, then let the
+    implementation's own migration carry it to wherever the spec requires. Seed
+    first, migrate second, never the reverse.
+
+    This function exists because an earlier version did the reverse: it
+    inspected the database and wrote whichever score column it happened to
+    find ('points' or 'percentage'). That makes the fixtures agree with
+    whatever the implementation built, which is precisely backwards — it
+    silently manufactures a passing migration test for an implementation whose
+    migration never ran, because the data was handed to it already converted.
+    Fixtures must never adapt to the code under test. If the schema is not
+    baseline, that is a fact worth stopping over.
+    """
+    cols = {row["name"] for row in db.execute("PRAGMA table_info(test_results)")}
+    if not cols:
+        sys.exit(
+            "test_results table does not exist. Create the baseline schema first "
+            "(specs/000-v0.2.0-baseline/schema.sql), then seed."
+        )
+    if "points" not in cols:
+        sys.exit(
+            "test_results has no 'points' column, so this database is not in the "
+            "v0.2.0 baseline shape — it looks like it has already been migrated "
+            f"past baseline (columns found: {', '.join(sorted(cols))}).\n\n"
+            "Fixtures are always seeded in the baseline shape and then migrated "
+            "forward by the implementation, never the other way round. Recreate "
+            "the database at the baseline schema, seed it, and apply the "
+            "implementation's migration afterwards."
+        )
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _seed_course(db: sqlite3.Connection, course: dict, units: list, tests: list) -> None:
+    now = _now()
+    # Upsert course — created_at/updated_at are NOT NULL in the baseline schema
+    db.execute(
+        """INSERT INTO courses (title, slug, description, sprint_course_runs, normal_course_runs, marathon_course_runs, created_at, updated_at)
+           VALUES (?, ?, ?, 1, 2, 3, ?, ?)
+           ON CONFLICT(slug) DO UPDATE SET title=excluded.title, updated_at=excluded.updated_at""",
+        (course["title"], course["slug"], course.get("description", ""), now, now),
+    )
+    course_id = _get_id(db, "courses", slug=course["slug"])
+
+    # Units
+    for unit in units:
+        db.execute(
+            """INSERT INTO units (course_id, running_number, title, created_at, updated_at)
+               VALUES (?, ?, ?, ?, ?)
+               ON CONFLICT(course_id, running_number) DO UPDATE SET title=excluded.title, updated_at=excluded.updated_at""",
+            (course_id, unit["running_number"], unit["title"], now, now),
+        )
+        unit_id = db.execute(
+            "SELECT id FROM units WHERE course_id=? AND running_number=?",
+            (course_id, unit["running_number"]),
+        ).fetchone()["id"]
+
+        # Delete progress referencing old goals first (prevents FK violation on re-insert)
+        db.execute(
+            "DELETE FROM learning_goal_progress WHERE learning_goal_id IN "
+            "(SELECT id FROM learning_goals WHERE unit_id=?)",
+            (unit_id,),
+        )
+        db.execute("DELETE FROM learning_goals WHERE unit_id=?", (unit_id,))
+        for goal in unit.get("learning_goals", []):
+            db.execute(
+                "INSERT INTO learning_goals (unit_id, description, display_order) VALUES (?,?,?)",
+                (unit_id, goal["description"], goal.get("display_order", 0)),
+            )
+
+        db.execute("DELETE FROM materials WHERE unit_id=?", (unit_id,))
+        for mat in unit.get("materials", []):
+            db.execute(
+                """INSERT INTO materials (unit_id, title, link, category, material_type, skill_level, display_order)
+                   VALUES (?,?,?,?,?,?,?)""",
+                (
+                    unit_id,
+                    mat["title"],
+                    mat.get("link", ""),
+                    mat.get("category", "REQUIRED").upper(),
+                    mat.get("material_type", "OTHER").upper(),
+                    mat.get("skill_level", "BASIC").upper(),
+                    mat.get("display_order", 0),
+                ),
+            )
+
+    # Tests
+    for t in tests:
+        after_unit_id = db.execute(
+            "SELECT id FROM units WHERE course_id=? AND running_number=?",
+            (course_id, t["after_unit_number"]),
+        ).fetchone()["id"]
+        db.execute(
+            """INSERT INTO tests (course_id, running_number, title, description, after_unit_id)
+               VALUES (?,?,?,?,?)
+               ON CONFLICT(course_id, running_number) DO UPDATE SET
+                 title=excluded.title, after_unit_id=excluded.after_unit_id""",
+            (course_id, t["running_number"], t.get("title", f"Test {t['running_number']}"), t.get("description", ""), after_unit_id),
+        )
+
+
+def _seed_course_runs(db: sqlite3.Connection, schedule: dict) -> None:
+    course_id = _get_id(db, "courses", slug="java-programmierung")
+    for run in schedule.values():
+        existing = db.execute(
+            "SELECT id FROM course_runs WHERE course_id=? AND title=?", (course_id, run["title"])
+        ).fetchone()
+        if existing is None:
+            db.execute(
+                """INSERT INTO course_runs (course_id, title, start_date, end_date, weeks, excluded_weeks, test_date_count, enrollment_open)
+                   VALUES (?,?,?,?,15,'[]',6,?)""",
+                (course_id, run["title"], run["start"], run["end"], run["enrollment_open"]),
+            )
+        else:
+            # Re-seeding a database that was seeded on an earlier day: the dates
+            # have shifted, so refresh them rather than leaving stale ones behind.
+            db.execute(
+                "UPDATE course_runs SET start_date=?, end_date=?, enrollment_open=? WHERE id=?",
+                (run["start"], run["end"], run["enrollment_open"], existing["id"]),
+            )
+
+
+def _seed_test_dates(db: sqlite3.Connection, schedule: dict) -> None:
+    course_id = _get_id(db, "courses", slug="java-programmierung")
+    for run in schedule.values():
+        run_title, run_start_str, week_nums = run["title"], run["start"], run["weeks"]
+        run_row = db.execute(
+            "SELECT id FROM course_runs WHERE course_id=? AND title=?", (course_id, run_title)
+        ).fetchone()
+        if run_row is None:
+            continue
+        run_id = run_row["id"]
+        # Skip if already has dates
+        if db.execute("SELECT COUNT(*) FROM test_dates WHERE course_run_id=?", (run_id,)).fetchone()[0] > 0:
+            continue
+        run_start = datetime.fromisoformat(run_start_str).replace(tzinfo=timezone.utc)
+        for week_num in week_nums:
+            scheduled = run_start + timedelta(weeks=week_num - 1, days=4, hours=14)
+            deadline = scheduled - timedelta(days=1)
+            db.execute(
+                "INSERT INTO test_dates (course_run_id, scheduled_at, registration_deadline) VALUES (?,?,?)",
+                (run_id, scheduled.isoformat(), deadline.isoformat()),
+            )
+
+
+def _upsert_user(db: sqlite3.Connection, email: str, password_hash: str, is_staff: int = 0) -> int:
+    username = email.split("@")[0]
+    pw = make_password(PASSWORD, password_hash)
+    existing = db.execute("SELECT id FROM users WHERE email=?", (email,)).fetchone()
+    if existing:
+        db.execute(
+            "UPDATE users SET password=?, is_staff=?, username=? WHERE email=?",
+            (pw, is_staff, username, email),
+        )
+        return int(existing["id"])
+    db.execute(
+        """INSERT INTO users (email, username, password, first_name, last_name, is_staff, is_superuser, is_active, date_joined)
+           VALUES (?,?,?,'','',?,0,1,CURRENT_TIMESTAMP)""",
+        (email, username, pw, is_staff),
+    )
+    return _get_id(db, "users", email=email)
+
+
+def _seed_users(db: sqlite3.Connection, password_hash: str) -> None:
+    _upsert_user(db, "instructor@test.local", password_hash, is_staff=1)
+    for email in [
+        "alice@test.local",
+        "bob@test.local",
+        "carol@test.local",
+        "dave@test.local",
+        "eve@test.local",
+        "frank@test.local",
+        "grace@test.local",
+    ]:
+        _upsert_user(db, email, password_hash)
+
+
+def _reset_test_state(db: sqlite3.Connection, schedule: dict) -> None:
+    """Delete test-user-specific rows that e2e tests write so re-seeding is idempotent."""
+    course_row = db.execute("SELECT id FROM courses WHERE slug='java-programmierung'").fetchone()
+    if course_row is None:
+        return
+    course_id = course_row["id"]
+
+    test_emails = [
+        "instructor@test.local", "alice@test.local", "bob@test.local",
+        "carol@test.local", "dave@test.local", "eve@test.local", "frank@test.local",
+        "grace@test.local",
+    ]
+    ids: list[int] = []
+    for e in test_emails:
+        row = db.execute("SELECT id FROM users WHERE email=?", (e,)).fetchone()
+        if row:
+            ids.append(row["id"])
+    if not ids:
+        return
+
+    ph = ",".join("?" * len(ids))
+
+    # Reset privacy consents — tests may write frank's consent; re-seed sets only the correct ones
+    db.execute(f"DELETE FROM privacy_consents WHERE user_id IN ({ph})", ids)
+
+    # Reset access requests — approval/rejection deletes the row; re-seed re-inserts for dave & eve
+    db.execute(
+        f"DELETE FROM course_access_requests WHERE user_id IN ({ph}) AND course_id=?",
+        [*ids, course_id],
+    )
+
+    # Dave may have been enrolled by instructor-approve test; remove so he starts unenrolled again
+    dave = db.execute("SELECT id FROM users WHERE email='dave@test.local'").fetchone()
+    if dave:
+        db.execute("DELETE FROM course_run_enrollments WHERE user_id=?", (dave["id"],))
+        db.execute("DELETE FROM course_users WHERE user_id=? AND course_id=?", (dave["id"], course_id))
+
+    # Bob's unit/goal progress accumulates during units/learning-goals tests; reset to blank slate
+    bob = db.execute("SELECT id FROM users WHERE email='bob@test.local'").fetchone()
+    if bob:
+        db.execute("DELETE FROM unit_progress WHERE user_id=?", (bob["id"],))
+        db.execute("DELETE FROM learning_goal_progress WHERE user_id=?", (bob["id"],))
+        # Bob may have enrolled in the future run (course-runs tests) or registered for tests
+        db.execute("DELETE FROM test_registrations WHERE user_id=?", (bob["id"],))
+        future_run = db.execute(
+            "SELECT id FROM course_runs WHERE course_id=? AND title=?",
+            (course_id, schedule["future"]["title"]),
+        ).fetchone()
+        if future_run:
+            db.execute(
+                "DELETE FROM course_run_enrollments WHERE user_id=? AND course_run_id=?",
+                (bob["id"], future_run["id"]),
+            )
+
+    # Grace's unit/goal progress accumulates during units.spec's fresh-state tests; reset to blank
+    grace = db.execute("SELECT id FROM users WHERE email='grace@test.local'").fetchone()
+    if grace:
+        db.execute("DELETE FROM unit_progress WHERE user_id=?", (grace["id"],))
+        db.execute("DELETE FROM learning_goal_progress WHERE user_id=?", (grace["id"],))
+
+    # Alice may have enrolled in the future run (tests.spec.ts) and registered for test dates
+    alice = db.execute("SELECT id FROM users WHERE email='alice@test.local'").fetchone()
+    if alice:
+        db.execute("DELETE FROM test_registrations WHERE user_id=?", (alice["id"],))
+        future_run_row = db.execute(
+            "SELECT id FROM course_runs WHERE course_id=? AND title=?",
+            (course_id, schedule["future"]["title"]),
+        ).fetchone()
+        if future_run_row:
+            db.execute(
+                "DELETE FROM course_run_enrollments WHERE user_id=? AND course_run_id=?",
+                (alice["id"], future_run_row["id"]),
+            )
+
+    # Carol's progress is fully re-seeded each time; clear to avoid stale data
+    carol = db.execute("SELECT id FROM users WHERE email='carol@test.local'").fetchone()
+    if carol:
+        # Delete test_results before test_registrations (FK: test_results → test_registrations)
+        db.execute(
+            "DELETE FROM test_results WHERE test_registration_id IN "
+            "(SELECT id FROM test_registrations WHERE user_id=?)",
+            (carol["id"],),
+        )
+        db.execute("DELETE FROM test_registrations WHERE user_id=?", (carol["id"],))
+        db.execute("DELETE FROM unit_progress WHERE user_id=?", (carol["id"],))
+        db.execute("DELETE FROM learning_goal_progress WHERE user_id=?", (carol["id"],))
+
+    # Future-run test dates: delete all (instructor may create extras; seeded ones re-added after)
+    future_run_dates = db.execute(
+        "SELECT id FROM course_runs WHERE course_id=? AND title=?",
+        (course_id, schedule["future"]["title"]),
+    ).fetchone()
+    if future_run_dates:
+        # FK CASCADE on test_registrations → test_dates, so registrations auto-delete
+        db.execute("DELETE FROM test_dates WHERE course_run_id=?", (future_run_dates["id"],))
+
+
+def _seed_enrollments(db: sqlite3.Connection, schedule: dict) -> None:
+    course_id = _get_id(db, "courses", slug="java-programmierung")
+    def run_id(key: str) -> int:
+        return db.execute(
+            "SELECT id FROM course_runs WHERE course_id=? AND title=?",
+            (course_id, schedule[key]["title"]),
+        ).fetchone()["id"]
+
+    run1_id, run2_id, run3_id = run_id("closed"), run_id("open"), run_id("future")
+
+    def enroll_course(email: str, pace: str, instructor: bool = False) -> None:
+        uid = _get_id(db, "users", email=email)
+        db.execute(
+            """INSERT INTO course_users (user_id, course_id, is_participant, is_instructor, pace, granted_at, updated_at)
+               VALUES (?,?,?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
+               ON CONFLICT(user_id, course_id) DO UPDATE SET
+                 is_participant=excluded.is_participant,
+                 is_instructor=excluded.is_instructor,
+                 pace=excluded.pace,
+                 updated_at=CURRENT_TIMESTAMP""",
+            (uid, course_id, 1 if not instructor else 0, 1 if instructor else 0, pace),
+        )
+
+    def enroll_run(email: str, run_id: int, seq: int) -> None:
+        uid = _get_id(db, "users", email=email)
+        db.execute(
+            """INSERT INTO course_run_enrollments (user_id, course_run_id, sequence, enrolled_at)
+               VALUES (?,?,?,CURRENT_TIMESTAMP)
+               ON CONFLICT(user_id, course_run_id) DO UPDATE SET sequence=excluded.sequence""",
+            (uid, run_id, seq),
+        )
+
+    # Instructor
+    enroll_course("instructor@test.local", "normal", instructor=True)
+
+    # Alice: normal pace, both runs
+    enroll_course("alice@test.local", "normal")
+    enroll_run("alice@test.local", run1_id, 1)
+    enroll_run("alice@test.local", run2_id, 2)
+
+    # Bob: sprint pace, run2 only
+    enroll_course("bob@test.local", "sprint")
+    enroll_run("bob@test.local", run2_id, 1)
+
+    # Carol: normal pace, both runs — will have all 24 units done + passed all tests → GREEN status
+    enroll_course("carol@test.local", "normal")
+    enroll_run("carol@test.local", run1_id, 1)
+    enroll_run("carol@test.local", run2_id, 2)
+
+    # Frank: normal pace, run2 only (no consent)
+    enroll_course("frank@test.local", "normal")
+    enroll_run("frank@test.local", run2_id, 1)
+
+    # Grace: sprint pace, the future run only — no unit progress and no
+    # unit due dates in the past, unlike bob whose single run is already underway.
+    # Needed so units.spec's "fresh state" tests can put a unit in in-progress
+    # status without touching the same due-date schedule the instructor-overview
+    # "4+ overdue units" test relies on bob for.
+    enroll_course("grace@test.local", "sprint")
+    enroll_run("grace@test.local", run3_id, 1)
+
+    # Dave and Eve are NOT enrolled (they have access requests only)
+
+
+def _seed_progress(db: sqlite3.Connection) -> None:
+    """Alice has units 1–4 completed with all goals."""
+    alice_id = _get_id(db, "users", email="alice@test.local")
+    course_id = _get_id(db, "courses", slug="java-programmierung")
+
+    completed_at = datetime(2025, 9, 1, 10, 0, tzinfo=timezone.utc).isoformat()
+
+    for n in range(1, 5):
+        unit = db.execute(
+            "SELECT id FROM units WHERE course_id=? AND running_number=?", (course_id, n)
+        ).fetchone()
+        if unit is None:
+            continue
+        unit_id = unit["id"]
+        db.execute(
+            """INSERT INTO unit_progress (user_id, unit_id, started_at, finished_at)
+               VALUES (?,?,?,?)
+               ON CONFLICT(user_id, unit_id) DO UPDATE SET
+                 started_at=excluded.started_at, finished_at=excluded.finished_at""",
+            (alice_id, unit_id, completed_at, completed_at),
+        )
+        for goal in db.execute(
+            "SELECT id FROM learning_goals WHERE unit_id=?", (unit_id,)
+        ).fetchall():
+            db.execute(
+                """INSERT INTO learning_goal_progress (user_id, learning_goal_id, achieved_at)
+                   VALUES (?,?,?)
+                   ON CONFLICT(user_id, learning_goal_id) DO NOTHING""",
+                (alice_id, goal["id"], completed_at),
+            )
+
+
+def _seed_carol_test_results(db: sqlite3.Connection, schedule: dict) -> None:
+    """Carol has all 24 units done + passed all 6 tests → guaranteed GREEN status."""
+    carol_id = _get_id(db, "users", email="carol@test.local")
+    instructor_id = _get_id(db, "users", email="instructor@test.local")
+    course_id = _get_id(db, "courses", slug="java-programmierung")
+
+    completed_at = datetime(2025, 10, 1, 10, 0, tzinfo=timezone.utc).isoformat()
+
+    # All 24 units + all goals completed
+    for n in range(1, 25):
+        unit = db.execute(
+            "SELECT id FROM units WHERE course_id=? AND running_number=?", (course_id, n)
+        ).fetchone()
+        if unit is None:
+            continue
+        unit_id = unit["id"]
+        db.execute(
+            """INSERT INTO unit_progress (user_id, unit_id, started_at, finished_at)
+               VALUES (?,?,?,?)
+               ON CONFLICT(user_id, unit_id) DO UPDATE SET
+                 started_at=excluded.started_at, finished_at=excluded.finished_at""",
+            (carol_id, unit_id, completed_at, completed_at),
+        )
+        for goal in db.execute(
+            "SELECT id FROM learning_goals WHERE unit_id=?", (unit_id,)
+        ).fetchall():
+            db.execute(
+                """INSERT INTO learning_goal_progress (user_id, learning_goal_id, achieved_at)
+                   VALUES (?,?,?)
+                   ON CONFLICT(user_id, learning_goal_id) DO NOTHING""",
+                (carol_id, goal["id"], completed_at),
+            )
+
+    # Register carol for each of the 6 academic tests at the closed run's test dates + record as passed
+    run1_id = db.execute(
+        "SELECT id FROM course_runs WHERE course_id=? AND title=?",
+        (course_id, schedule["closed"]["title"]),
+    ).fetchone()["id"]
+    fall_2025_dates = db.execute(
+        "SELECT id FROM test_dates WHERE course_run_id=? ORDER BY scheduled_at", (run1_id,)
+    ).fetchall()
+    academic_tests = db.execute(
+        "SELECT id, running_number FROM tests WHERE course_id=? ORDER BY running_number", (course_id,)
+    ).fetchall()
+
+    for i, test_row in enumerate(academic_tests):
+        if i >= len(fall_2025_dates):
+            break
+        test_id = test_row["id"]
+        test_date_id = fall_2025_dates[i]["id"]
+
+        db.execute(
+            """INSERT INTO test_registrations (user_id, test_id, test_date_id, registered_at)
+               VALUES (?,?,?,?)
+               ON CONFLICT(user_id, test_id, test_date_id) DO NOTHING""",
+            (carol_id, test_id, test_date_id, completed_at),
+        )
+        reg = db.execute(
+            "SELECT id FROM test_registrations WHERE user_id=? AND test_id=? AND test_date_id=?",
+            (carol_id, test_id, test_date_id),
+        ).fetchone()
+        if reg is None:
+            continue
+        running_number = test_row["running_number"]
+        if running_number not in CAROL_TEST_POINTS:
+            raise RuntimeError(
+                f"no seeded score for test {running_number} — CAROL_TEST_POINTS "
+                f"covers {sorted(CAROL_TEST_POINTS)}, but the course fixture "
+                f"defines a test outside that range. Add a score on that test's "
+                f"own scale rather than letting it seed as null."
+            )
+        score_value = CAROL_TEST_POINTS[running_number]
+        assert score_value <= TEST_MAX_POINTS[running_number], (
+            f"test {running_number} is graded out of {TEST_MAX_POINTS[running_number]} "
+            f"points; {score_value} is not a score anyone could have been awarded"
+        )
+        db.execute(
+            """INSERT INTO test_results
+               (test_registration_id, attended, passed, points, notes, recorded_at, recorded_by_id)
+               VALUES (?,1,1,?,'',?,?)
+               ON CONFLICT(test_registration_id) DO UPDATE SET
+                 passed=1, attended=1, recorded_at=excluded.recorded_at""",
+            (reg["id"], score_value, completed_at, instructor_id),
+        )
+
+
+def _seed_access_requests(db: sqlite3.Connection) -> None:
+    course_id = _get_id(db, "courses", slug="java-programmierung")
+    for email in ["dave@test.local", "eve@test.local"]:
+        uid = _get_id(db, "users", email=email)
+        db.execute(
+            """INSERT INTO course_access_requests (user_id, course_id, requested_at)
+               VALUES (?,?,CURRENT_TIMESTAMP)
+               ON CONFLICT(user_id, course_id) DO NOTHING""",
+            (uid, course_id),
+        )
+
+
+def _seed_consent(db: sqlite3.Connection) -> None:
+    """Grant consent to everyone except frank. _reset_test_state already deleted all consent rows."""
+    consented = [
+        "instructor@test.local",
+        "alice@test.local",
+        "bob@test.local",
+        "carol@test.local",
+        "dave@test.local",
+        "eve@test.local",
+        "grace@test.local",
+    ]
+    for email in consented:
+        uid = _get_id(db, "users", email=email)
+        db.execute(
+            """INSERT INTO privacy_consents (user_id, policy_version, ip_address, consent_given_at)
+               VALUES (?,?,'127.0.0.1',CURRENT_TIMESTAMP)
+               ON CONFLICT(user_id) DO UPDATE SET
+                 policy_version=excluded.policy_version, consent_given_at=excluded.consent_given_at""",
+            (uid, "2026-03-v1"),
+        )
+
+
+# ---------------------------------------------------------------------------
+# Entry point
+# ---------------------------------------------------------------------------
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Seed a Pacer SQLite database with e2e test fixtures.")
+    parser.add_argument("--db", required=True, help="Path to the target SQLite file")
+    parser.add_argument(
+        "--password-hash",
+        required=True,
+        choices=sorted(PASSWORD_HASHES),
+        help="Algorithm to hash fixture users' passwords with — pick the one the "
+             "implementation's login flow can verify",
+    )
+    args = parser.parse_args()
+
+    seed(args.db, args.password_hash)
