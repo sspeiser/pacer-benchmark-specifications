@@ -1,0 +1,211 @@
+import { test, expect } from "@playwright/test";
+import { loginAs } from "../helpers/auth";
+import { USERS, COURSE_SLUG, CLOSED_RUN_TITLE, OPEN_RUN_TITLE } from "../fixtures/users";
+import {
+  createRun,
+  gotoRunsList,
+  runRow,
+  overviewRow,
+  runIdByTitle,
+  gotoRunOverview,
+  gotoRunTestDates,
+  gotoRunEnrollments,
+  instructorMenuEntryNames,
+  control,
+} from "../helpers/courseRuns";
+
+// specs/003-v0.4.1-instructor-run-pages
+//
+// Second of the four cohorts specifications. Assumes specs/002
+// (14-course-run-identity.spec.ts): runs already have identity, status, and
+// create/edit/list pages. This spec adds
+// instructor-scoped navigation and each run's own overview, relocating the
+// existing test-dates/schedule/enrollments pages under it. It does not touch
+// multi-run enrollment, cross-run progress, or enrollment permissions — those
+// are specs/004 and /006.
+//
+// Several tests below (marked NEW) do not come from the original spec-002
+// suite as their own test: that spec bundled "the overview shows this run's
+// title/instructor/badge" into the same test as run creation, never isolated
+// "the overview shows only this run's participants" from the multi-run-count
+// assertion, never tested "Remove from run" on its own, and never asserted
+// directly on the list's View action. Splitting the work this way means each
+// of those needs its own coverage, so this spec is verifiable on its own
+// before specs/004 and /006 exist. See specs/003's spec.md, "Newly added
+// tests", for the full accounting.
+//
+// Ordering note: the enroll/remove test below enrolls and then removes `pam`,
+// leaving her back in "no run" — the same state specs/004's multi-run test
+// (16-multi-run-enrollment.spec.ts) expects to find her in. Playwright runs
+// test files in filename order by default, so 15 always completes before 16.
+
+test.describe("Instructor-scoped navigation and the run's own overview", () => {
+  // --- R1: menu offers each Active assigned run; no instructor Overview entry ---
+
+  test("the instructor menu links to each Active assigned run and has no Overview entry", async ({ page }) => {
+    await loginAs(page, USERS.instructor);
+    await createRun(page, COURSE_SLUG, {
+      title: "R4 Menu", semester: "2040-WS", program: "BIF", level: "PRO-1",
+      instructorUsername: "iris", status: "active",
+    });
+
+    await loginAs(page, USERS.iris);
+    await page.goto(`/courses/${COURSE_SLUG}/instructor/`);
+
+    // A direct menu entry, labelled with the run's title, linking to that run's
+    // overview. Located by accessible name + destination (both spec-mandated),
+    // not by a sidebar CSS class the spec never names.
+    const entry = control(page, "R4 Menu");
+    await expect(entry).toBeVisible();
+    await expect(entry).toHaveAttribute("href", /\/courseruns\/\d+\/overview\/?$/);
+
+    // The former instructor "Overview" entry is gone. Scoped to "the instructor
+    // section of the left-hand course menu" (spec 003, Navigation) itself --
+    // NOT the whole page, which also carries the application's own, unrelated,
+    // always-present course-wide navigation tab to the course home page. See
+    // instructorMenuEntryNames' doc: a page-wide check here only ever happened
+    // to pass for the reference build by coincidence of that unrelated tab's
+    // label, and separately failed a build (go) whose instructor menu was
+    // actually correct. This is what R1 means by "no Overview entry": within
+    // the instructor menu, not anywhere on the page.
+    const menu = await instructorMenuEntryNames(page);
+    expect(menu, `instructor menu entries: ${JSON.stringify(menu)}`).not.toContain("Overview");
+  });
+
+  // --- R2 (NEW): the overview shows the run's title, instructor and status badge ---
+
+  test("a run's overview shows its title, instructor and status badge", async ({ page }) => {
+    await loginAs(page, USERS.instructor);
+    await createRun(page, COURSE_SLUG, {
+      title: "R2 Overview", semester: "2047-WS", program: "BIF", level: "PRO-1",
+      instructorUsername: "iris", status: "active",
+    });
+
+    await gotoRunOverview(page, COURSE_SLUG, "R2 Overview");
+    // The heading is the manually-entered title, never an auto-composed label.
+    // Located by heading role, not a hard-coded <h1> tag the spec never pins.
+    await expect(page.getByRole("heading", { name: "R2 Overview", exact: true })).toBeVisible();
+    await expect(page.locator("body")).toContainText("iris");
+    await expect(page.locator("body")).toContainText("Active");
+  });
+
+  // --- R2 (NEW): the overview lists exactly this run's enrolled participants ---
+
+  test("a run's overview lists exactly its own enrolled participants", async ({ page }) => {
+    await loginAs(page, USERS.instructor);
+    // bob is enrolled in the open run only (baseline fixture) — a clean,
+    // already-single-run negative case that needs no new fixture data.
+    await gotoRunOverview(page, COURSE_SLUG, OPEN_RUN_TITLE);
+    await expect(overviewRow(page, USERS.bob.email)).toBeVisible();
+
+    await gotoRunOverview(page, COURSE_SLUG, CLOSED_RUN_TITLE);
+    await expect(overviewRow(page, USERS.bob.email)).toHaveCount(0);
+  });
+
+  // --- R3: a run's test-dates page lists dates with record/export and generate ---
+
+  test("a run's test-dates page lists its dates with record, export and generate", async ({ page }) => {
+    await loginAs(page, USERS.instructor);
+    await gotoRunTestDates(page, COURSE_SLUG, CLOSED_RUN_TITLE);
+
+    await expect(page.locator("table tbody tr").first()).toBeVisible();
+    // R3/R7 mandate the test-dates page ACTIONS (record results, CSV export,
+    // create test dates -- the last carried from 003); the spec does not say
+    // whether each is rendered as an <a> or a <button>, so match by accessible
+    // name across BOTH roles -- spec 003's "Test-dates page action contract",
+    // the same tolerance already used for the Enroll control below and
+    // centralised in courseRuns.ts's control() (also used by test-10/13's
+    // identical assertions on this same page). Hard-coding role: link here
+    // failed every non-reference build that renders "Create test dates" as a
+    // button (a behaviourally-correct choice the spec never forbids); only the
+    // django reference happened to use an <a>. See METHODOLOGY §10.
+    await expect(control(page, "Record results")).toBeVisible();
+    await expect(control(page, "Export CSV")).toBeVisible();
+    await expect(control(page, "Create test dates")).toBeVisible();
+  });
+
+  // --- R4 (NEW): enroll/remove relocated to the run's own enrollments page ---
+
+  test("enrolling and removing a participant on the run's enrollments page", async ({ page }) => {
+    await loginAs(page, USERS.instructor);
+    await createRun(page, COURSE_SLUG, {
+      title: "R4 Enroll", semester: "2048-WS", program: "BIF", level: "PRO-1",
+      instructorUsername: "iris", status: "active",
+    });
+
+    await gotoRunEnrollments(page, COURSE_SLUG, "R4 Enroll");
+    await page.locator('select[name="course_user_id"]').selectOption({ label: "pam (pam@test.local)" });
+    // The add action is a button whose accessible name contains "Enroll"
+    // (spec 003, Enrollment control contract) — not "the first submit inside main".
+    await page.getByRole("button", { name: "Enroll" }).click();
+    await page.waitForLoadState("networkidle");
+    await expect(page.locator("body")).toContainText("Enrolled pam in R4 Enroll.");
+
+    await gotoRunOverview(page, COURSE_SLUG, "R4 Enroll");
+    await expect(overviewRow(page, USERS.pam.email)).toBeVisible();
+
+    await gotoRunEnrollments(page, COURSE_SLUG, "R4 Enroll");
+    const pamRow = page.locator("tr").filter({ hasText: USERS.pam.email });
+    await pamRow.getByRole("button", { name: "Remove from run" }).click();
+    await page.waitForLoadState("networkidle");
+    await expect(page.locator("body")).toContainText("Removed pam from R4 Enroll.");
+
+    // Body-level, not a row locator: with zero participants left in the run,
+    // the table itself may not render at all (an empty-state message instead
+    // of an empty table is a reasonable choice this spec doesn't rule out) —
+    // the same reasoning already applied to the Demo-exclusion check in
+    // 16-multi-run-enrollment.spec.ts.
+    await gotoRunOverview(page, COURSE_SLUG, "R4 Enroll");
+    await expect(page.locator("body")).not.toContainText(USERS.pam.email);
+  });
+
+  // --- R2: each of a run's sub-pages links back to its overview ---
+
+  test("the schedule, test-dates and enrollments pages link back to the run overview", async ({ page }) => {
+    await loginAs(page, USERS.instructor);
+    const id = await runIdByTitle(page, COURSE_SLUG, CLOSED_RUN_TITLE);
+    const overview = `/courses/${COURSE_SLUG}/instructor/courseruns/${id}/overview/`;
+    for (const sub of ["schedule", "testdates", "enrollments"]) {
+      await page.goto(`/courses/${COURSE_SLUG}/instructor/courseruns/${id}/${sub}/`);
+      const back = page.getByRole("link", { name: "Back to course run" });
+      await expect(back).toBeVisible();
+      await expect(back).toHaveAttribute("href", overview);
+    }
+  });
+
+  // --- R5 (NEW): the course-run list's View action opens the run's overview ---
+
+  test("the course-run list's View action opens the run's overview", async ({ page }) => {
+    await loginAs(page, USERS.instructor);
+    await createRun(page, COURSE_SLUG, {
+      title: "R5 View Action", semester: "2049-WS", program: "BIF", level: "PRO-1",
+      instructorUsername: "iris", status: "active",
+    });
+
+    await gotoRunsList(page, COURSE_SLUG, { status: "all", scope: "all" });
+    await control(runRow(page, "R5 View Action"), "View").click();
+    await expect(page).toHaveURL(/\/overview\//);
+    await expect(page.getByRole("heading", { name: "R5 View Action", exact: true })).toBeVisible();
+  });
+
+  // --- R6: a run is named by its title on its own pages, never a placeholder ---
+
+  test("a run is named by its title on its own pages, even with unset identity attributes", async ({ page }) => {
+    await loginAs(page, USERS.instructor);
+    // No semester / program / level — its identity attributes are all unset.
+    await createRun(page, COURSE_SLUG, { title: "Evening Cohort", status: "active" });
+    const id = await runIdByTitle(page, COURSE_SLUG, "Evening Cohort");
+
+    // The overview heading is the title, with no auto-composed placeholder label.
+    await page.goto(`/courses/${COURSE_SLUG}/instructor/courseruns/${id}/overview/`);
+    await expect(page.getByRole("heading", { name: "Evening Cohort", exact: true })).toBeVisible();
+    await expect(page.locator("body")).not.toContainText("unknown_unknown");
+
+    // The test-dates and enrollments headings use the title too (as "… — <title>").
+    await page.goto(`/courses/${COURSE_SLUG}/instructor/courseruns/${id}/testdates/`);
+    await expect(page.getByRole("heading", { name: "Evening Cohort" })).toBeVisible();
+    await page.goto(`/courses/${COURSE_SLUG}/instructor/courseruns/${id}/enrollments/`);
+    await expect(page.getByRole("heading", { name: "Evening Cohort" })).toBeVisible();
+    await expect(page.locator("body")).not.toContainText("unknown_unknown");
+  });
+});

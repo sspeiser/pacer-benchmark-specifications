@@ -54,6 +54,20 @@ export function runRow(page: Page, title: string) {
 }
 
 /**
+ * A participant row on a run's overview (or enrollments) table, located by a
+ * unique cell text — the participant's name or email — never by a table `id`
+ * the spec does not mandate. Mirrors `runRow`: filtering `table tbody tr` by a
+ * unique string isolates the row even if the page renders more than one table,
+ * and yields count 0 (not an error) when the participant is absent.
+ */
+export function overviewRow(page: Page, text: string) {
+  return page
+    .locator("table tbody tr")
+    .filter({ hasText: text })
+    .first();
+}
+
+/**
  * The numeric id of the run with this title, read from its Edit link. Uses
  * Edit rather than View because Edit exists from specs/002 onward; View is
  * only added to the list in specs/003, once the overview it points to exists.
@@ -70,6 +84,42 @@ export async function runIdByTitle(
   const m = href?.match(/courseruns\/(\d+)\//);
   if (!m) throw new Error(`run "${title}" not found in the course-run list`);
   return m[1];
+}
+
+/**
+ * The names of the links inside "the instructor section of the left-hand
+ * course menu" (spec 003, Navigation) — located by the spec's own explicit,
+ * ordered boundary, not by a sidebar CSS class or DOM nesting the spec never
+ * states: the section begins at **Dashboard** (item 1, unchanged since
+ * before this spec) and ends at **Participants** (item 5, also unchanged).
+ *
+ * Why not just check the whole page for a link named "Overview"? Every stack
+ * also renders its own, unrelated, always-present course-wide navigation tab
+ * to the course home page — labelled "Overview" (go), "Course" (django),
+ * "Course overview" (dju, fastapi) — which has nothing to do with the
+ * instructor menu entry this spec removes. A page-wide check only happened
+ * to pass for the reference build because ITS course-wide tab happens to be
+ * labelled "Course", not "Overview" — an incidental, unrelated naming choice,
+ * not a signal that the instructor menu was done right. go's own instructor
+ * section correctly has no such entry (see spec 003 R1); go failed the old,
+ * page-wide assertion only because of the co-incidence of names on a
+ * completely different tab (observed: pacer-go spec-003, 2026-07-21).
+ */
+export async function instructorMenuEntryNames(page: Page): Promise<string[]> {
+  const links = page.getByRole("link");
+  const count = await links.count();
+  const names: string[] = [];
+  for (let i = 0; i < count; i++) {
+    names.push(((await links.nth(i).textContent()) ?? "").trim());
+  }
+  const start = names.indexOf("Dashboard");
+  const end = names.indexOf("Participants");
+  if (start === -1 || end === -1 || end < start) {
+    throw new Error(
+      `could not locate the instructor menu (Dashboard..Participants) among this page's links: ${JSON.stringify(names)}`,
+    );
+  }
+  return names.slice(start, end + 1);
 }
 
 export async function gotoRunOverview(page: Page, slug: string, title: string): Promise<void> {
