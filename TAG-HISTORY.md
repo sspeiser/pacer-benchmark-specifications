@@ -33,10 +33,30 @@ never asked to make fails every agent uniformly and looks exactly like a capabil
 |---|---|---|---|
 | `v0.2.0` | `8377388c` | `8a256cd5` | `pre-retry-fix/v0.2.0` |
 | `v0.3.0` | `3cf1d36d` | `32e4e027` | `pre-retry-fix/v0.3.0` |
-| `v0.4.0` | `f373bf8f` | `ca74fea7` | `pre-retry-fix/v0.4.0` |
-| `v0.4.1` | `f8cd4a1a` | `c06e4af0` | `pre-retry-fix/v0.4.1` |
-| `v0.4.2` | `f62b613c` | `29c6da7b` | `pre-retry-fix/v0.4.2` |
-| `v0.4.3` | `cdee43db` | `814f2e65` | `pre-retry-fix/v0.4.3` |
+| `v0.4.0` | `f373bf8f` | `ca74fea7` | deleted — see below |
+| `v0.4.1` | `f8cd4a1a` | `c06e4af0` | deleted — see below |
+| `v0.4.2` | `f62b613c` | `29c6da7b` | deleted — see below |
+| `v0.4.3` | `cdee43db` | `814f2e65` | deleted — see below |
+
+**On the deleted backups.** The new tags were validated against the production application on
+2026-07-22 and the `v0.4.x` backups were dropped, local and remote, because no recorded
+measurement points at those SHAs — the four commits are referenced by nothing but this table,
+and the table keeps them.
+
+The two that survive are kept deliberately: `pre-retry-fix/v0.2.0` (`8377388c`) is the suite
+eight verify-cost measurements in `pacer-experiments/findings/` were taken against, and
+`pre-retry-fix/v0.3.0` (`3cf1d36d`) is the one the six quarantined runs in
+`invalid_runs.jsonl` were graded by. Without a ref those commits become unreachable and are
+eventually collected, and `specs_commit` stops resolving — which is the whole mechanism by
+which comparability is decided (invariant 9). A row whose suite cannot be reconstructed is
+not provenance, it is a claim.
+
+**The `v0.4.x` tags may still move.** Whether the same defect bites at those levels could not
+be tested: reaching the affected helper needs an implementation at spec-002 state or later,
+and none existed when the fix was made. The change there is precautionary hardening, not a
+verified fix. If the reference ladder shows it must change again, the backup-and-record
+procedure above applies as normal — and at that point runs measured against `v0.4.x` will
+exist, so it will no longer be free.
 
 **Reason.** Two tests queried the page with a non-retrying call (`count()`, `isVisible()`)
 immediately after a `click()`. On an implementation that navigates client-side the new page
