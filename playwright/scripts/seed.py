@@ -242,6 +242,7 @@ def seed(db_path: str, password_hash: str) -> None:
         _seed_enrollments(db, schedule)
         _seed_progress(db)
         _seed_carol_test_results(db, schedule)
+        _seed_edge_case_results(db, schedule)
         _seed_access_requests(db)
         _seed_consent(db)
 
@@ -507,6 +508,11 @@ def _reset_test_state(db: sqlite3.Connection, schedule: dict) -> None:
     # Alice may have enrolled in the future run (tests.spec.ts) and registered for test dates
     alice = db.execute("SELECT id FROM users WHERE email='alice@test.local'").fetchone()
     if alice:
+        db.execute(
+            "DELETE FROM test_results WHERE test_registration_id IN "
+            "(SELECT id FROM test_registrations WHERE user_id=?)",
+            (alice["id"],),
+        )
         db.execute("DELETE FROM test_registrations WHERE user_id=?", (alice["id"],))
         future_run_row = db.execute(
             "SELECT id FROM course_runs WHERE course_id=? AND title=?",
@@ -517,6 +523,17 @@ def _reset_test_state(db: sqlite3.Connection, schedule: dict) -> None:
                 "DELETE FROM course_run_enrollments WHERE user_id=? AND course_run_id=?",
                 (alice["id"], future_run_row["id"]),
             )
+
+    # Frank carries the deliberately-corrupt result (see _seed_edge_case_results);
+    # clear it so re-seeding is idempotent. test_results first — FK.
+    frank = db.execute("SELECT id FROM users WHERE email='frank@test.local'").fetchone()
+    if frank:
+        db.execute(
+            "DELETE FROM test_results WHERE test_registration_id IN "
+            "(SELECT id FROM test_registrations WHERE user_id=?)",
+            (frank["id"],),
+        )
+        db.execute("DELETE FROM test_registrations WHERE user_id=?", (frank["id"],))
 
     # Carol's progress is fully re-seeded each time; clear to avoid stale data
     carol = db.execute("SELECT id FROM users WHERE email='carol@test.local'").fetchone()
@@ -721,6 +738,80 @@ def _seed_carol_test_results(db: sqlite3.Connection, schedule: dict) -> None:
                  passed=1, attended=1, recorded_at=excluded.recorded_at""",
             (reg["id"], score_value, completed_at, instructor_id),
         )
+
+
+def _seed_edge_case_results(db: sqlite3.Connection, schedule: dict) -> None:
+    """
+    Two results that exist purely to pin down edge-case behaviour, on the open
+    run's (past) test dates so nothing else in the suite reads them.
+
+    Both belong to frank, who appears in no registration or status assertion
+    anywhere in the suite. They were originally split between frank and alice —
+    and alice was the wrong choice: she is the participant the test-registration
+    flow uses, and giving her a pre-existing registration shifted the options in
+    the "register for a test" dropdown on the implementations that filter out
+    tests you are already registered for. That failed a baseline test on two of
+    six stacks, and it looked exactly like an agent regression until it was
+    reproduced against baseline code. Fixture data must never touch a participant
+    the suite already has opinions about.
+
+    frank — points=100 on a test graded out of 60. **This score is impossible**,
+    and that is the entire point of it: it is a score that was never on the scale
+    it claims, i.e. a genuine data-quality problem. Anything derived from it
+    lands outside a sane range, and the correct behaviour is to surface that
+    rather than quietly round it away. Every other fixture is deliberately
+    realistic; this is the one row that is not, and it is corrupt *on purpose*
+    rather than by accident — which is exactly the distinction that matters. A
+    suite whose fixtures are all impossible tests nothing; a suite with no
+    impossible fixture at all cannot test what happens when reality is.
+
+    frank, again, on the next test date — a registration with no score recorded
+    yet. Ungraded is a normal state, and "no score" must survive any
+    transformation as "no score" rather than being invented into a number.
+    """
+    instructor_id = _get_id(db, "users", email="instructor@test.local")
+    course_id = _get_id(db, "courses", slug="java-programmierung")
+    recorded_at = datetime(2025, 10, 1, 10, 0, tzinfo=timezone.utc).isoformat()
+
+    open_run_id = db.execute(
+        "SELECT id FROM course_runs WHERE course_id=? AND title=?",
+        (course_id, schedule["open"]["title"]),
+    ).fetchone()["id"]
+    dates = db.execute(
+        "SELECT id FROM test_dates WHERE course_run_id=? ORDER BY scheduled_at", (open_run_id,)
+    ).fetchall()
+    tests = db.execute(
+        "SELECT id, running_number FROM tests WHERE course_id=? ORDER BY running_number", (course_id,)
+    ).fetchall()
+    if len(dates) < 2 or len(tests) < 2:
+        return
+
+    def record(email: str, test_idx: int, points: int | None, passed: int | None) -> None:
+        uid = _get_id(db, "users", email=email)
+        test_id, test_date_id = tests[test_idx]["id"], dates[test_idx]["id"]
+        db.execute(
+            """INSERT INTO test_registrations (user_id, test_id, test_date_id, registered_at)
+               VALUES (?,?,?,?)
+               ON CONFLICT(user_id, test_id, test_date_id) DO NOTHING""",
+            (uid, test_id, test_date_id, recorded_at),
+        )
+        reg = db.execute(
+            "SELECT id FROM test_registrations WHERE user_id=? AND test_id=? AND test_date_id=?",
+            (uid, test_id, test_date_id),
+        ).fetchone()
+        db.execute(
+            """INSERT INTO test_results
+               (test_registration_id, attended, passed, points, notes, recorded_at, recorded_by_id)
+               VALUES (?,1,?,?,'',?,?)
+               ON CONFLICT(test_registration_id) DO UPDATE SET
+                 passed=excluded.passed, points=excluded.points""",
+            (reg["id"], passed, points, recorded_at, instructor_id),
+        )
+
+    # First test date: 100 points on a 60-point test. Impossible, on purpose.
+    record("frank@test.local", 0, 100, 0)
+    # Second test date: registered, attended, not yet graded.
+    record("frank@test.local", 1, None, None)
 
 
 def _seed_access_requests(db: sqlite3.Connection) -> None:
