@@ -1,4 +1,4 @@
-# pacer-specs
+# pacer-specifications
 
 Spec-as-code for **Pacer**, a course-pacing tool: students enroll in course runs, work through units and required tests at a chosen pace, and instructors track their progress.
 

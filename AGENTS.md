@@ -121,6 +121,32 @@ The Playwright suite is the **executable definition** of current product behavio
 
 When new specs are introduced, tests may be **added**, **modified**, or **deleted**. If a test becomes obsolete due to a behaviour change, do not artificially preserve it — delete or alter it, provided the reasoning is documented in the corresponding new `spec.md`.
 
+### ⚠️ How the suite may locate things — the decoupling rule
+
+**This is the invariant most easily broken and most expensive to break.** A test must locate
+an element only by something the specification actually mandates. Concretely:
+
+| Locate by | Allowed? | Why |
+|---|---|---|
+| A **specification-mandated accessible name**, across `link` **or** `button` — use `control()` / `controls()` from `playwright/helpers/controls.ts` | ✅ **this is the default** | The spec names the control; it does not say what element renders it. |
+| A form field `name=` pinned by the seeding contract | ✅ | The schema fixes it. |
+| A route the specification states | ✅ | Routes are a stated cross-stack invariant, and implementations inherit them from the baseline. |
+| Visible text a requirement itself states (a flash message, a status badge) | ✅ | The requirement fixes it. |
+| `getByRole("link", …)` for a control the spec calls an *action* | ❌ | Pins the element type. Use `control()`. |
+| `a[href*="…"]`, `toHaveURL(/…/)` for a path the spec never states | ❌ | Pins one implementation's routing. |
+| A CSS class, an `id`, a DOM position (`.first()` on an unscoped selector, `nth-child`) | ❌ | Pins one implementation's markup. |
+
+**If a test needs to identify a control, the specification must name it** — add it to that
+spec's *Control contract* section (see `specs/000-v0.2.0-baseline/spec.md` for the pattern),
+then match that name. Never let the test encode a name or a path the spec is silent about.
+
+Why this is stated so bluntly: in the first-generation benchmark the suite silently encoded
+the reference implementation's markup. Behaviourally-correct implementations in other stacks
+failed on cosmetic differences, and those failures were reported as capability gaps until the
+cause was found. An agent given full sight of the failing test still could not "fix" it —
+there was nothing wrong with its implementation. **A test that fails a correct implementation
+is a defect in the test, and it silently corrupts every measurement taken with it.**
+
 ### Fixtures and the seeding contract
 
 The suite asserts against fixed, known data, loaded by `playwright/scripts/seed.py` directly into a SQLite database — not through the application. So the loader and the implementation must agree on table and column names, and `specs/000-v0.2.0-baseline/schema.sql` is where that agreement is written down.
