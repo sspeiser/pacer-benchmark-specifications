@@ -18,12 +18,44 @@ never asked to make fails every agent uniformly and looks exactly like a capabil
 
 | Tag | Specification | Tests | Re-pointed? |
 |---|---|---|---|
-| `v0.2.0` (= `baseline`) | `000-v0.2.0-baseline` | 12 files | never |
-| `v0.3.0` | `001-v0.3.0-test-results-percentage` | 13 files | never |
-| `v0.4.0` | `002-v0.4.0-course-run-identity` | 14 files | never |
-| `v0.4.1` | `003-v0.4.1-instructor-run-pages` | 15 files | never |
-| `v0.4.2` | `004-v0.4.2-multi-run-enrollment` | 16 files | never |
-| `v0.4.3` | `005-v0.4.3-enrollment-permissions` | 17 files | never |
+| `v0.2.0` (= `baseline`) | `000-v0.2.0-baseline` | 12 files | **once**, 2026-07-22 |
+| `v0.3.0` | `001-v0.3.0-test-results-percentage` | 13 files | **once**, 2026-07-22 |
+| `v0.4.0` | `002-v0.4.0-course-run-identity` | 14 files | **once**, 2026-07-22 |
+| `v0.4.1` | `003-v0.4.1-instructor-run-pages` | 15 files | **once**, 2026-07-22 |
+| `v0.4.2` | `004-v0.4.2-multi-run-enrollment` | 16 files | **once**, 2026-07-22 |
+| `v0.4.3` | `005-v0.4.3-enrollment-permissions` | 17 files | **once**, 2026-07-22 |
+
+## Re-pointings
+
+### 2026-07-22 — non-retrying queries after an action
+
+| Tag | Old SHA | New SHA | Backup |
+|---|---|---|---|
+| `v0.2.0` | `8377388c` | `8a256cd5` | `pre-retry-fix/v0.2.0` |
+| `v0.3.0` | `3cf1d36d` | `32e4e027` | `pre-retry-fix/v0.3.0` |
+| `v0.4.0` | `f373bf8f` | `ca74fea7` | `pre-retry-fix/v0.4.0` |
+| `v0.4.1` | `f8cd4a1a` | `c06e4af0` | `pre-retry-fix/v0.4.1` |
+| `v0.4.2` | `f62b613c` | `29c6da7b` | `pre-retry-fix/v0.4.2` |
+| `v0.4.3` | `cdee43db` | `814f2e65` | `pre-retry-fix/v0.4.3` |
+
+**Reason.** Two tests queried the page with a non-retrying call (`count()`, `isVisible()`)
+immediately after a `click()`. On an implementation that navigates client-side the new page
+has not rendered when `click()` returns, so both asked the previous page. In
+`13-test-results-percentage.spec.ts` that made `openResultsPageFor` walk every link, find
+nothing and throw — reporting a correct implementation as failing. In
+`10-instructor-test-dates.spec.ts` it sat inside an `if`, so the block was skipped and the
+test **passed while asserting nothing**, on one stack out of six, since `v0.2.0`.
+
+Found by the reference-ladder gate (`pacer-experiments` ROADMAP step 3a): full-access Opus,
+with the test in plain sight, could not make it green on `pacer-next`. Measured there:
+`click()` returned after 88 ms, the page arrived after 931 ms, and the row was present all
+along. This is the decoupling rule applied to *when* a test looks rather than *where* — see
+`AGENTS.md`.
+
+**Affected results: all six `spec-001` reference cells, re-run rather than re-graded**
+(five green, one red, all recorded at `specs_commit 3cf1d36d`), plus
+`pacer-experiments/results/baseline.jsonl`. No other measurement existed at the time of the
+re-cut; the campaign had not started, which is exactly why the gate is placed before it.
 
 The four `v0.4.x` specifications share one product minor version because they evolve the same
 release of the production application: the version tracks the product, the `NNN` prefix tracks

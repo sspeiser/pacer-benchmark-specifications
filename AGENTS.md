@@ -135,6 +135,24 @@ an element only by something the specification actually mandates. Concretely:
 | `getByRole("link", …)` for a control the spec calls an *action* | ❌ | Pins the element type. Use `control()`. |
 | `a[href*="…"]`, `toHaveURL(/…/)` for a path the spec never states | ❌ | Pins one implementation's routing. |
 | A CSS class, an `id`, a DOM position (`.first()` on an unscoped selector, `nth-child`) | ❌ | Pins one implementation's markup. |
+| A **non-retrying query straight after an action** — `count()`, `isVisible()`, `textContent()`, `innerText()` following a `click()` | ❌ | Pins one implementation's **navigation model**. See below. |
+
+**The rule is about WHEN a test looks, not only WHERE.** `click()` returns as soon as the
+click is dispatched. An implementation that navigates by document load has rendered the new
+page by then; one that routes client-side has not. `count()` and `isVisible()` do not retry,
+so they answer about the *previous* page — and the damage takes two forms, one of which is
+invisible:
+
+- inside an `if`, the block is skipped and **the test passes having asserted nothing**;
+- outside one, a **correct implementation is reported as failing**.
+
+Both happened here, in the same suite, and were found on 2026-07-22 when full-access Opus
+could not make one test green on `pacer-next`. Measured: `click()` returned after 88 ms, the
+page arrived after 931 ms; the row the test was looking for was there all along. No
+specification mandates a navigation model, so no test may depend on one.
+
+Use `expect(...)` or `locator.waitFor(...)`, which retry, for anything that follows an action,
+and treat the **timeout** — never an instantaneous answer — as "genuinely not there".
 
 **If a test needs to identify a control, the specification must name it** — add it to that
 spec's *Control contract* section (see `specs/000-v0.2.0-baseline/spec.md` for the pattern),
