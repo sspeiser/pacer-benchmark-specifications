@@ -167,15 +167,21 @@ test.describe("Instructor-scoped navigation and the run's own overview", () => {
     const overview = `/courses/${COURSE_SLUG}/instructor/courseruns/${id}/overview/`;
     for (const sub of ["schedule", "testdates", "enrollments"]) {
       await page.goto(`/courses/${COURSE_SLUG}/instructor/courseruns/${id}/${sub}/`);
-      // The spec mandates a "Back to course run" link (load-bearing label). Match it
-      // with an end-of-word boundary so the adjacent "Back to course runs" (plural,
-      // the back-to-list link some implementations place beside it) does NOT also
-      // match — a bare substring name matched both and raised a strict-mode violation
-      // on a correct implementation. The boundary still tolerates a decorative prefix
-      // like "← Back to course run"; the href assertion below pins the destination.
+      // The spec mandates a "Back to course run" link to the run's overview. Match by
+      // that load-bearing label, with an end-of-word boundary so the adjacent plural
+      // "Back to course runs" (the back-to-LIST link) does NOT match. Do NOT use strict
+      // mode: an implementation may legitimately render more than one affordance to the
+      // same overview — e.g. a plain text link AND a "← Back to course run" styled
+      // button — and both are correct. So require at least one such link to be visible,
+      // and require EVERY matching link to point at the overview; a redundant pair is
+      // tolerated, while a mislabelled or mis-targeted link is still caught. (A bare
+      // substring, or a strict single-element match, false-failed correct builds: first
+      // on the plural suffix, then on this decorative-prefix duplication.)
       const back = page.getByRole("link", { name: /back to course run\b/i });
-      await expect(back).toBeVisible();
-      await expect(back).toHaveAttribute("href", overview);
+      await expect(back.first()).toBeVisible();
+      const hrefs = await back.evaluateAll((els) => els.map((e) => e.getAttribute("href")));
+      expect(hrefs.length).toBeGreaterThan(0);
+      for (const href of hrefs) expect(href).toBe(overview);
     }
   });
 
