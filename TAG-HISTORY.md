@@ -21,11 +21,44 @@ never asked to make fails every agent uniformly and looks exactly like a capabil
 | `v0.2.0` (= `baseline`) | `000-v0.2.0-baseline` | 12 files | **once**, 2026-07-22 |
 | `v0.3.0` | `001-v0.3.0-test-results-percentage` | 13 files | **once**, 2026-07-22 |
 | `v0.4.0` | `002-v0.4.0-course-run-identity` | 14 files | **once**, 2026-07-22 |
-| `v0.4.1` | `003-v0.4.1-instructor-run-pages` | 15 files | **twice** (2026-07-22 retry; 2026-07-24 spec-003 locator) |
-| `v0.4.2` | `004-v0.4.2-multi-run-enrollment` | 16 files | **three times** (2026-07-22 ×2; 2026-07-24 spec-003 locator) |
-| `v0.4.3` | `005-v0.4.3-enrollment-permissions` | 17 files | **three times** (2026-07-22 ×2; 2026-07-24 spec-003 locator) |
+| `v0.4.1` | `003-v0.4.1-instructor-run-pages` | 15 files | **three times** (2026-07-22 retry; 2026-07-24 locator ×2) |
+| `v0.4.2` | `004-v0.4.2-multi-run-enrollment` | 16 files | **four times** (2026-07-22 ×2; 2026-07-24 locator ×2) |
+| `v0.4.3` | `005-v0.4.3-enrollment-permissions` | 17 files | **four times** (2026-07-22 ×2; 2026-07-24 locator ×2) |
 
 ## Re-pointings
+
+### 2026-07-24 (b) — spec-003 back-link locator: redundant matching links (multiplicity)
+
+| Tag | Old SHA | New SHA | Backup |
+|---|---|---|---|
+| `v0.4.1` | `591de0e` | `1d67a22` | `pre-spec15fix2/v0.4.1` |
+| `v0.4.2` | `b9cc426` | `6011874` | `pre-spec15fix2/v0.4.2` |
+| `v0.4.3` | `0865ceb` | `1bcbf8b` | `pre-spec15fix2/v0.4.3` |
+
+**Reason.** The first locator fix (`591de0e`, below) anchored the name with a word boundary to
+exclude the plural "Back to course runs", but kept a strict single-element match. That still
+strict-mode-collided on a correct build that renders TWO affordances to the same overview — a
+plain text link AND a "← Back to course run" styled button (Haiku `pacer-go`, spec-003). Same
+class as the original, prefix-duplication variant; it would have failed under the pre-fix
+locator too. Fix: match the label (`/back to course run\b/i`), require ≥1 visible, and require
+**every** matching link to point at the overview — a redundant pair is tolerated, a mislabelled
+or mis-targeted link still caught. Only file 15 changed; identical across the three tags
+(cherry-pick), 16/17 untouched.
+
+**Proven before moving.** Greens stayed 86/0/0 for all six Opus spec-003 stacks under the fix
+(`scripts/regrade.py`, VMNET); the colliding Haiku `pacer-go` run flipped (the backlink test
+left `failed_tests`; other real failures remained) against the fix vs reproduced under the
+pre-fix `v0.4.1` (vmloc1 regrade). Rationale for cutting though no scored data changed: a
+false-red test steers the agent DURING the run (it tries to satisfy an unsatisfiable test, burns
+budget, can hit no_progress) — invariant 7 is about trajectory, not just the final score.
+
+**A wider audit** of the spec files (13–17) for the same class found the `getByRole("button",
+{ name: "Enroll" })` `.click()` (files 15/16) as the one remaining latent candidate — a short
+substring that could match `Enroll participant` / `Unenroll`. Left as-is with a monitor trigger,
+not hardened: its most likely collision source (an `Unenroll` button) already violates the
+mandated `Remove from run` label, so it rarely could be a *sole-cause* false-red, and a
+tightening `exact` fix would itself risk flipping greens. `getByText(participant)` uses
+`.first()` and the composed "… — <title>" headings are deliberately substring — both fine.
 
 ### 2026-07-24 — spec-003 back-link locator (substring → word boundary)
 
