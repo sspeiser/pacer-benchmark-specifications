@@ -21,11 +21,41 @@ never asked to make fails every agent uniformly and looks exactly like a capabil
 | `v0.2.0` (= `baseline`) | `000-v0.2.0-baseline` | 12 files | **once**, 2026-07-22 |
 | `v0.3.0` | `001-v0.3.0-test-results-percentage` | 13 files | **once**, 2026-07-22 |
 | `v0.4.0` | `002-v0.4.0-course-run-identity` | 14 files | **once**, 2026-07-22 |
-| `v0.4.1` | `003-v0.4.1-instructor-run-pages` | 15 files | **once**, 2026-07-22 |
-| `v0.4.2` | `004-v0.4.2-multi-run-enrollment` | 16 files | **twice**, 2026-07-22 |
-| `v0.4.3` | `005-v0.4.3-enrollment-permissions` | 17 files | **twice**, 2026-07-22 |
+| `v0.4.1` | `003-v0.4.1-instructor-run-pages` | 15 files | **twice** (2026-07-22 retry; 2026-07-24 spec-003 locator) |
+| `v0.4.2` | `004-v0.4.2-multi-run-enrollment` | 16 files | **three times** (2026-07-22 ×2; 2026-07-24 spec-003 locator) |
+| `v0.4.3` | `005-v0.4.3-enrollment-permissions` | 17 files | **three times** (2026-07-22 ×2; 2026-07-24 spec-003 locator) |
 
 ## Re-pointings
+
+### 2026-07-24 — spec-003 back-link locator (substring → word boundary)
+
+| Tag | Old SHA | New SHA | Backup |
+|---|---|---|---|
+| `v0.4.1` | `c06e4af0` | `591de0e` | `pre-spec15fix/v0.4.1` |
+| `v0.4.2` | `cb9f22ee` | `b9cc4262` | `pre-spec15fix/v0.4.2` |
+| `v0.4.3` | `47076a8b` | `0865ceb1` | `pre-spec15fix/v0.4.3` |
+
+**Reason.** `15-instructor-run-pages.spec.ts` located the run sub-pages' back link with
+`getByRole("link", { name: "Back to course run" })` — a case-insensitive *substring* match that
+also resolved the adjacent **"Back to course runs"** (plural, the back-to-list link an
+implementation may render beside it), giving a "strict mode violation: resolved to 2 elements" on
+a correct build. Haiku's `pacer-django` hit it (85/1/0, all three attempts). The label is
+spec-mandated, so the fix is locator precision, not dropping the assertion: `/back to course
+run\b/i` — the `\b` excludes the plural while tolerating a spec-permitted flourish like
+"← Back to course run" (which `exact: true` would wrongly reject). Only file 15 changed; it is
+byte-identical across the three tags, so the same one-line fix was cherry-picked at each level,
+files 16/17 untouched.
+
+**Proven before moving (`pacer-experiments/scripts/regrade.py`).** The six green Opus spec-003
+stacks stayed 86/0/0 under the fix (incl. pacer-go's "← Back to course run"); the failing Haiku
+`pacer-django` flipped 85/1/0 → 86/0/0; the same code against the pre-fix `v0.4.1` reproduced
+85/1/0 — isolating the suite change as the sole cause. Authoring guidance added to `AGENTS.md`
+(the label-precision anti-patterns).
+
+**Backups kept, not deleted this time.** Unlike the `v0.4.x` retry-fix backups, these are
+retained: measured runs point at the old SHAs — VMNET's Opus spec-003/004/005 and VMLOC's Haiku
+spec-003 were graded against them. Comparability (invariant 9) needs those commits reachable
+until every affected run is re-run and the old rows quarantined to `invalid_runs.jsonl`.
 
 ### 2026-07-22 — non-retrying queries after an action
 
