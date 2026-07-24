@@ -169,10 +169,20 @@ match. Both extremes have failed a correct build here:
 - *Too tight (`exact`).* `getByText("Passed", { exact: true })` rejected `pacer-fastapi`'s
   **"Passed (late)"**, a qualifier spec-004 explicitly permits (2026-07-23, `16-*`). Match the
   mandated substring with a boundary, not the whole string, when the spec allows a qualifier.
+- *Redundant matches (strict mode).* Even an anchored name can resolve to **more than one**
+  element: an implementation may render two affordances to the same target — a plain link AND a
+  "← Back to course run" styled button — and a strict single-element assertion then throws
+  "resolved to 2 elements" on a correct build (2026-07-24, `15-*`, Haiku `pacer-go`). When
+  duplicates are legitimate, do not assert on the bare locator: require **≥1** (`.first()` for
+  visibility) and assert the invariant across **all** matches (e.g. every match's `href` is the
+  overview), so a redundant pair passes while a mislabelled/mis-targeted one is still caught.
 
 Where the *destination* is the real requirement, anchor on it structurally (assert `href`) and let
 the label match be only as strict as the spec's wording — the two together identify the control
-without over-coupling to either.
+without over-coupling to either. A locator that must be **acted on** (`.click()`, `.fill()`) can't
+tolerate multiplicity — it needs exactly one target — so scope it to the form/row it belongs to
+(a container locator, then the control within), never a short shared name like `"Enroll"` that a
+sibling label (`"Enroll participant"`, `"Unenroll"`) can also match.
 
 **If a test needs to identify a control, the specification must name it** — add it to that
 spec's *Control contract* section (see `specs/000-v0.2.0-baseline/spec.md` for the pattern),
