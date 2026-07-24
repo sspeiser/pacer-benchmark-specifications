@@ -167,7 +167,13 @@ test.describe("Instructor-scoped navigation and the run's own overview", () => {
     const overview = `/courses/${COURSE_SLUG}/instructor/courseruns/${id}/overview/`;
     for (const sub of ["schedule", "testdates", "enrollments"]) {
       await page.goto(`/courses/${COURSE_SLUG}/instructor/courseruns/${id}/${sub}/`);
-      const back = page.getByRole("link", { name: "Back to course run" });
+      // The spec mandates a "Back to course run" link (load-bearing label). Match it
+      // with an end-of-word boundary so the adjacent "Back to course runs" (plural,
+      // the back-to-list link some implementations place beside it) does NOT also
+      // match — a bare substring name matched both and raised a strict-mode violation
+      // on a correct implementation. The boundary still tolerates a decorative prefix
+      // like "← Back to course run"; the href assertion below pins the destination.
+      const back = page.getByRole("link", { name: /back to course run\b/i });
       await expect(back).toBeVisible();
       await expect(back).toHaveAttribute("href", overview);
     }
