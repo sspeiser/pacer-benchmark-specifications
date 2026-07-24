@@ -136,6 +136,8 @@ an element only by something the specification actually mandates. Concretely:
 | `a[href*="…"]`, `toHaveURL(/…/)` for a path the spec never states | ❌ | Pins one implementation's routing. |
 | A CSS class, an `id`, a DOM position (`.first()` on an unscoped selector, `nth-child`) | ❌ | Pins one implementation's markup. |
 | A **non-retrying query straight after an action** — `count()`, `isVisible()`, `textContent()`, `innerText()` following a `click()` | ❌ | Pins one implementation's **navigation model**. See below. |
+| A **substring name match** on a mandated label — `getByRole(…, { name: "X" })` without an anchor — when another control's name is a **superstring** of `X` | ❌ | Substring-matches the adjacent, spec-permitted label too; strict-mode-fails a correct build. See below. |
+| An **`exact` text match** a spec-permitted qualifier would break — `getByText("Passed", { exact: true })` where the spec allows `Passed (late)` | ❌ | Over-tight: excludes a rendering the spec permits, failing a correct build. See below. |
 
 **The rule is about WHEN a test looks, not only WHERE.** `click()` returns as soon as the
 click is dispatched. An implementation that navigates by document load has rendered the new
@@ -153,6 +155,24 @@ specification mandates a navigation model, so no test may depend on one.
 
 Use `expect(...)` or `locator.waitFor(...)`, which retry, for anything that follows an action,
 and treat the **timeout** — never an instantaneous answer — as "genuinely not there".
+
+**Match a mandated label to exactly what the spec mandates — no looser, no tighter.** Playwright's
+`name` option is a case-insensitive *substring* match by default; `exact: true` is a whole-string
+match. Both extremes have failed a correct build here:
+
+- *Too loose (substring).* `getByRole("link", { name: "Back to course run" })` also matched the
+  adjacent **"Back to course run*s*"** (plural — the back-to-list link an implementation may place
+  beside it), giving a "strict mode violation: resolved to 2 elements" (2026-07-24, `15-*`, Haiku
+  `pacer-django`). Anchor the match — `/back to course run\b/i`, or `$`, or `exact` where the label
+  carries no decoration — so a superstring name cannot collide. The `\b`/`$` form still tolerates a
+  spec-permitted flourish like **"← Back to course run"**, which `exact: true` would wrongly reject.
+- *Too tight (`exact`).* `getByText("Passed", { exact: true })` rejected `pacer-fastapi`'s
+  **"Passed (late)"**, a qualifier spec-004 explicitly permits (2026-07-23, `16-*`). Match the
+  mandated substring with a boundary, not the whole string, when the spec allows a qualifier.
+
+Where the *destination* is the real requirement, anchor on it structurally (assert `href`) and let
+the label match be only as strict as the spec's wording — the two together identify the control
+without over-coupling to either.
 
 **If a test needs to identify a control, the specification must name it** — add it to that
 spec's *Control contract* section (see `specs/000-v0.2.0-baseline/spec.md` for the pattern),
