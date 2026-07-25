@@ -125,19 +125,19 @@ export async function instructorMenuEntryNames(page: Page): Promise<string[]> {
 export async function gotoRunOverview(page: Page, slug: string, title: string): Promise<void> {
   const id = await runIdByTitle(page, slug, title);
   await page.goto(`/courses/${slug}/instructor/courseruns/${id}/overview/`);
-  await expect(page).toHaveURL(/\/overview\//);
+  await expect(page).toHaveURL(/\/overview\/?(?:[?#]|$)/); // trailing slash not spec-mandated
 }
 
 export async function gotoRunTestDates(page: Page, slug: string, title: string): Promise<void> {
   const id = await runIdByTitle(page, slug, title);
   await page.goto(`/courses/${slug}/instructor/courseruns/${id}/testdates/`);
-  await expect(page).toHaveURL(/\/testdates\//);
+  await expect(page).toHaveURL(/\/testdates\/?(?:[?#]|$)/); // trailing slash not spec-mandated
 }
 
 export async function gotoRunEnrollments(page: Page, slug: string, title: string): Promise<void> {
   const id = await runIdByTitle(page, slug, title);
   await page.goto(`/courses/${slug}/instructor/courseruns/${id}/enrollments/`);
-  await expect(page).toHaveURL(/\/enrollments\//);
+  await expect(page).toHaveURL(/\/enrollments\/?(?:[?#]|$)/); // trailing slash not spec-mandated
 }
 
 /** Create a run through the in-app create form. Assumes an instructor/staff session. */

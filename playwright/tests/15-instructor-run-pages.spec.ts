@@ -203,7 +203,7 @@ test.describe("Instructor-scoped navigation and the run's own overview", () => {
 
     await gotoRunsList(page, COURSE_SLUG, { status: "all", scope: "all" });
     await control(runRow(page, "R5 View Action"), "View").click();
-    await expect(page).toHaveURL(/\/overview\//);
+    await expect(page).toHaveURL(/\/overview\/?(?:[?#]|$)/); // trailing slash not spec-mandated
     await expect(page.getByRole("heading", { name: "R5 View Action", exact: true })).toBeVisible();
   });
 
