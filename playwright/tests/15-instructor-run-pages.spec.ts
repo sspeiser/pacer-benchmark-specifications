@@ -102,6 +102,30 @@ test.describe("Instructor-scoped navigation and the run's own overview", () => {
     await expect(overviewRow(page, USERS.bob.email)).toHaveCount(0);
   });
 
+  // --- R2 (NEW): the per-run overview shows each participant's overall Status ---
+  //
+  // Relocated here from the course-wide instructor overview (baseline test 02),
+  // which spec 003 supersedes: the per-participant Status the course-wide page
+  // showed "before" is now scoped to one run's roster (spec 003 R2). Requiring
+  // the old course-wide page at /instructor/overview/ false-failed a build that
+  // correctly relocated it (measured: sonnet spec-003, go/django/fastapi). The
+  // Status is matched by the exact vocabulary the SPEC mandates — "On track",
+  // "Behind" or "At risk" — never by a CSS class (.status-green) the spec never
+  // names; a status badge located by colour class encodes the reference's markup.
+
+  test("a run's overview shows each participant's overall Status", async ({ page }) => {
+    await loginAs(page, USERS.instructor);
+    // carol is enrolled in the closed run (baseline fixture) with a full record.
+    await gotoRunOverview(page, COURSE_SLUG, CLOSED_RUN_TITLE);
+    const carolRow = overviewRow(page, USERS.carol.email);
+    await expect(carolRow).toBeVisible();
+    // Spec 003 R2 mandates an overall Status badge reading exactly one of these.
+    // (Which one is schedule-derived and not pinned here — spec 004 R3 notes it
+    // may differ per run — so assert the mandated vocabulary is present, not a
+    // specific value.)
+    await expect(carolRow).toContainText(/\b(On track|Behind|At risk)\b/);
+  });
+
   // --- R3: a run's test-dates page lists dates with record/export and generate ---
 
   test("a run's test-dates page lists its dates with record, export and generate", async ({ page }) => {
