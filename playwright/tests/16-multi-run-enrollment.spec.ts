@@ -69,7 +69,8 @@ test.describe("Multi-run enrollment, cross-run progress, and moving participants
     for (const title of ["R3 Run Iris", "R3 Run Ivan"]) {
       await gotoRunEnrollments(page, COURSE_SLUG, title);
       await page.locator('select[name="course_user_id"]').selectOption({ label: "pam (pam@test.local)" });
-      await page.getByRole("button", { name: "Enroll" }).click();
+      const enrollForm = page.locator('form:has(select[name="course_user_id"])');
+      await enrollForm.getByRole("button", { name: /enroll/i }).click();
       await page.waitForLoadState("networkidle");
     }
 
@@ -177,7 +178,8 @@ test.describe("Multi-run enrollment, cross-run progress, and moving participants
     // Enroll dana into the Demo run.
     await gotoRunEnrollments(page, COURSE_SLUG, "R12 Demo");
     await page.locator('select[name="course_user_id"]').selectOption({ label: "dana (dana@test.local)" });
-    await page.getByRole("button", { name: "Enroll" }).click();
+    const enrollForm = page.locator('form:has(select[name="course_user_id"])');
+    await enrollForm.getByRole("button", { name: /enroll/i }).click();
     await page.waitForLoadState("networkidle");
     await expect(page.locator("body")).toContainText("Enrolled dana in R12 Demo.");
 
