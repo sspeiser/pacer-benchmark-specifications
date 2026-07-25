@@ -1,7 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { loginAs } from "../helpers/auth";
-import { USERS, COURSE_SLUG, CLOSED_RUN_TITLE } from "../fixtures/users";
-import { gotoRunOverview } from "../helpers/courseRuns";
+import { USERS, COURSE_SLUG } from "../fixtures/users";
 
 // specs/006-v0.5.0-test-outcome-states
 //
@@ -110,27 +109,4 @@ test.describe("Test outcome states — failed only when attended and graded a fa
     await expect(failedRows).toHaveCount(1);
   });
 
-  test("the run overview's Failed count for the participant is exactly 1", async ({ page }) => {
-    // R6. The per-participant Failed count counts only attended-and-graded-as-fail
-    // tests — not the absence, not the ungraded one. spec 003 relocated the
-    // per-participant figures the course-wide overview showed before onto each run's
-    // own overview, so it is asserted there (oscar is enrolled in the finished run).
-    // Located by the column whose header is "Failed", never by a fixed position or a
-    // colour class. (spec 008 later renames this to "Test failures" and file 20 takes
-    // over the run-overview failure metrics; this test is removed at that point.)
-    await loginAs(page, USERS.instructor);
-    await gotoRunOverview(page, COURSE_SLUG, CLOSED_RUN_TITLE);
-
-    const table = page.locator("table").filter({ hasText: USERS.oscar.email }).first();
-    await expect(table).toBeVisible();
-
-    const headers = (await table.locator("th").allTextContents()).map((t) => t.trim().toLowerCase());
-    const failedCol = headers.indexOf("failed");
-    expect(failedCol, `the run overview must have a column headed "Failed" (found: ${JSON.stringify(headers)})`).toBeGreaterThanOrEqual(0);
-
-    const row = table.locator("tbody tr").filter({ hasText: USERS.oscar.email });
-    await expect(row).toBeVisible();
-    // Retrying read (toHaveText), so a slow render cannot false-fail the count.
-    await expect(row.locator("td").nth(failedCol)).toHaveText("1");
-  });
 });

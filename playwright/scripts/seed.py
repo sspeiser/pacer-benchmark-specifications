@@ -249,6 +249,7 @@ def seed(db_path: str, password_hash: str) -> None:
         _seed_cohorts(db, schedule)
         _seed_test_outcome_fixtures(db, schedule)  # spec 006 — oscar's outcome states
         _seed_registration_correction_fixtures(db, schedule)  # spec 007 — corrections
+        _seed_run_overview_metrics_fixtures(db, schedule)  # spec 008 — run metrics
 
     write_runs_manifest(schedule)
     db.close()
@@ -467,6 +468,10 @@ def _seed_users(db: sqlite3.Connection, password_hash: str) -> None:
 
     # spec 007 (registration corrections). People nobody else's tests watch.
     for email in SPEC007_EMAILS:
+        _upsert_user(db, email, password_hash)
+
+    # spec 008 (run-overview metrics). A cohort nobody else's tests watch.
+    for email in SPEC008_EMAILS:
         _upsert_user(db, email, password_hash)
 
 
@@ -863,6 +868,7 @@ def _seed_consent(db: sqlite3.Connection) -> None:
         "grace@test.local",
         "oscar@test.local",
         *SPEC007_EMAILS,
+        *SPEC008_EMAILS,
     ]
     for email in consented:
         uid = _get_id(db, "users", email=email)
@@ -1252,6 +1258,149 @@ def _seed_registration_correction_fixtures(db: sqlite3.Connection, schedule: dic
     register("wdup@test.local", 4, exam_date_id)
 
     # wadd, wattend, wview are enrolled but NOT registered on the exam date — walk-ins.
+
+
+# spec 008 (run-overview metrics). A dedicated run, "Metrics Cohort", with only
+# these five participants, so its next-test summary is fully controlled. Their
+# histories give known Test-failures / Open-failures / days-since / registered-ahead
+# figures. Nobody else's tests watch them, and no other test views this run.
+METRICS_RUN_TITLE = "Metrics Cohort"
+SPEC008_EMAILS = [
+    "mtwofail@test.local",   # passed T1&T2, failed T3 twice -> next T3, fails 2, open 2
+    "mpastfail@test.local",  # failed T1, passed T1, failed T2 -> next T2, fails 2, open 1
+    "mnoshow@test.local",    # absent for T1 (a no-show) -> counts as nothing
+    "mahead@test.local",     # attended T1 in the past + registered for a future date
+    "mfirsttry@test.local",  # passed T1&T2, no T3 attempt -> next T3, first try
+]
+
+
+def _seed_run_overview_metrics_fixtures(db: sqlite3.Connection, schedule: dict) -> None:
+    """spec 008 — a controlled run whose overview metrics and summary are exact."""
+    course_id = _get_id(db, "courses", slug="java-programmierung")
+    instructor_id = _get_id(db, "users", email="instructor@test.local")
+    today = datetime.now(timezone.utc)
+    recorded_at = today.isoformat()
+
+    ids = [_get_id(db, "users", email=e) for e in SPEC008_EMAILS]
+    ph = ",".join("?" * len(ids))
+    db.execute(
+        f"DELETE FROM test_results WHERE test_registration_id IN "
+        f"(SELECT id FROM test_registrations WHERE user_id IN ({ph}))",
+        ids,
+    )
+    db.execute(f"DELETE FROM test_registrations WHERE user_id IN ({ph})", ids)
+    db.execute(f"DELETE FROM course_run_enrollments WHERE user_id IN ({ph})", ids)
+    db.execute(
+        f"DELETE FROM course_users WHERE user_id IN ({ph}) AND course_id=?",
+        [*ids, course_id],
+    )
+    old = db.execute(
+        "SELECT id FROM course_runs WHERE course_id=? AND title=?",
+        (course_id, METRICS_RUN_TITLE),
+    ).fetchone()
+    if old:
+        db.execute("DELETE FROM test_dates WHERE course_run_id=?", (old["id"],))
+        db.execute("DELETE FROM course_runs WHERE id=?", (old["id"],))
+
+    # The run spans past -> future so it can carry both attended (past) test dates
+    # and an upcoming one. Seeded in the baseline shape; the migration carries it on.
+    db.execute(
+        """INSERT INTO course_runs (course_id, title, start_date, end_date, weeks, excluded_weeks, test_date_count, enrollment_open)
+           VALUES (?,?,?,?,12,'[]',6,1)""",
+        (
+            course_id,
+            METRICS_RUN_TITLE,
+            (today - timedelta(days=90)).date().isoformat(),
+            (today + timedelta(days=90)).date().isoformat(),
+        ),
+    )
+    run_id = db.execute(
+        "SELECT id FROM course_runs WHERE course_id=? AND title=?",
+        (course_id, METRICS_RUN_TITLE),
+    ).fetchone()["id"]
+
+    def make_date(days_from_now: int) -> int:
+        dt = today + timedelta(days=days_from_now)
+        db.execute(
+            "INSERT INTO test_dates (course_run_id, scheduled_at, registration_deadline) VALUES (?,?,?)",
+            (run_id, dt.isoformat(), (dt - timedelta(days=1)).isoformat()),
+        )
+        return db.execute(
+            "SELECT id FROM test_dates WHERE course_run_id=? AND scheduled_at=?",
+            (run_id, dt.isoformat()),
+        ).fetchone()["id"]
+
+    d1, d2, d3, d_future = make_date(-60), make_date(-45), make_date(-30), make_date(30)
+
+    tests_by_number = {
+        row["running_number"]: row["id"]
+        for row in db.execute(
+            "SELECT id, running_number FROM tests WHERE course_id=?", (course_id,)
+        ).fetchall()
+    }
+
+    def enroll(email: str) -> int:
+        uid = _get_id(db, "users", email=email)
+        db.execute(
+            """INSERT INTO course_users (user_id, course_id, is_participant, is_instructor, pace, granted_at, updated_at)
+               VALUES (?,?,1,0,'sprint',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)""",
+            (uid, course_id),
+        )
+        db.execute(
+            """INSERT INTO course_run_enrollments (user_id, course_run_id, sequence, enrolled_at)
+               VALUES (?,?,1,CURRENT_TIMESTAMP)""",
+            (uid, run_id),
+        )
+        return uid
+
+    def register(uid: int, number: int, date_id: int) -> int:
+        test_id = tests_by_number[number]
+        db.execute(
+            """INSERT INTO test_registrations (user_id, test_id, test_date_id, registered_at)
+               VALUES (?,?,?,?) ON CONFLICT(user_id, test_id, test_date_id) DO NOTHING""",
+            (uid, test_id, date_id, recorded_at),
+        )
+        return db.execute(
+            "SELECT id FROM test_registrations WHERE user_id=? AND test_id=? AND test_date_id=?",
+            (uid, test_id, date_id),
+        ).fetchone()["id"]
+
+    def record(reg_id: int, attended: int, passed: int | None, points: int | None) -> None:
+        db.execute(
+            """INSERT INTO test_results
+               (test_registration_id, attended, passed, points, notes, recorded_at, recorded_by_id)
+               VALUES (?,?,?,?,'',?,?)
+               ON CONFLICT(test_registration_id) DO UPDATE SET
+                 attended=excluded.attended, passed=excluded.passed, points=excluded.points""",
+            (reg_id, attended, passed, points, recorded_at, instructor_id),
+        )
+
+    # mtwofail: passed T1 & T2, failed T3 twice -> next T3, total 2, open 2.
+    u = enroll("mtwofail@test.local")
+    record(register(u, 1, d1), 1, 1, 50)
+    record(register(u, 2, d1), 1, 1, 50)
+    record(register(u, 3, d2), 1, 0, None)
+    record(register(u, 3, d3), 1, 0, None)
+
+    # mpastfail: failed T1, then passed T1, then failed T2 -> next T2, total 2, open 1.
+    u = enroll("mpastfail@test.local")
+    record(register(u, 1, d1), 1, 0, None)
+    record(register(u, 1, d2), 1, 1, 50)
+    record(register(u, 2, d3), 1, 0, None)
+
+    # mnoshow: registered for T1 but absent (a no-show, even with a stray fail stored).
+    u = enroll("mnoshow@test.local")
+    record(register(u, 1, d1), 0, 0, None)
+
+    # mahead: attended T1 in the past, and registered for an upcoming date.
+    u = enroll("mahead@test.local")
+    record(register(u, 1, d1), 1, 1, 50)
+    register(u, 2, d_future)  # future registration, no result yet
+
+    # mfirsttry: passed T1 & T2, never attempted T3 -> next T3, first try.
+    u = enroll("mfirsttry@test.local")
+    record(register(u, 1, d1), 1, 1, 50)
+    record(register(u, 2, d1), 1, 1, 50)
 
 
 # ---------------------------------------------------------------------------

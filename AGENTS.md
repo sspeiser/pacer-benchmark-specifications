@@ -295,6 +295,16 @@ A release commit ALWAYS includes:
 
 Do not tag a version whose spec still has open gaps. An untagged spec directory is a legitimate, visible state: "specified, not yet ratified."
 
+### Which number to bump
+
+Version numbers here are primarily **provenance identifiers** — a run is graded against a tag, and comparability depends on the resolved commit (see `TAG-HISTORY.md`), not on the number's shape. So favour a consistent, judgement-free rule over semantic precision:
+
+* **Minor (`0.N.0`) — one per new spec.** Every ratified spec is the next minor. This is the default, and the only bump a new spec ever needs.
+* **Patch (`0.N.P`) — a correction to an already-tagged spec** that adds no new requirement: a fixture fix, a wording clarification, a re-pointing. Patch is *only* for fixing a spec that already shipped, never for a new one.
+* **Major** — reserved. Bump to `1.0.0` if and when the reference behaviour is declared stable; after that, a genuinely breaking redefinition of existing behaviour is a major.
+
+Historical note: `v0.4.1`–`v0.4.3` used patch bumps for what were actually *new* specs, because specs 002–005 were one epic split into installments. That grouping is the exception, not the rule; those tags are immutable provenance and are left as-is. From `v0.5.0` onward the rule above holds — one minor per spec.
+
 ---
 
 ## Workflow for a new change

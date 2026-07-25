@@ -94,7 +94,25 @@ export const USERS = {
   wkeep: { email: "wkeep@test.local", password: "testpass" },
   /** Registered for test 4 — adding them again for test 4 is refused as a duplicate. */
   wdup: { email: "wdup@test.local", password: "testpass" },
+
+  // --- Run-overview-metrics fixtures, introduced with specs/008. The only
+  // participants in the dedicated "Metrics Cohort" run, so its next-test summary
+  // is fully controlled. Nobody else watches them. ---
+
+  /** Passed T1 & T2, failed T3 twice → next T3, test failures 2, open failures 2. */
+  mtwofail: { email: "mtwofail@test.local", password: "testpass" },
+  /** Failed T1, passed T1, failed T2 → next T2, test failures 2, open failures 1. */
+  mpastfail: { email: "mpastfail@test.local", password: "testpass" },
+  /** Absent for T1 (a no-show) → counts as neither a failure nor an open failure. */
+  mnoshow: { email: "mnoshow@test.local", password: "testpass" },
+  /** Attended T1 in the past and registered for a future date. */
+  mahead: { email: "mahead@test.local", password: "testpass" },
+  /** Passed T1 & T2, never attempted T3 → next T3, a first try. */
+  mfirsttry: { email: "mfirsttry@test.local", password: "testpass" },
 } as const;
+
+/** The dedicated run whose overview specs/008 asserts on (matches seed.py). */
+export const METRICS_RUN_TITLE = "Metrics Cohort";
 
 export const COURSE_SLUG = "java-programmierung";
 export const COURSE_TITLE = "Java Programmierung";
