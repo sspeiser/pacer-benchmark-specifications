@@ -164,7 +164,15 @@ On the course-run **enrollments** page:
 | Control | `name` | Notes |
 |---------|--------|-------|
 | Enroll participant (select) | `course_user_id` | Each option's visible text is the participant's **`<username> (<email>)`** (e.g. `pam (pam@test.local)`); its value is the participant's course-user id. |
-| Enroll (submit) | — | A button whose accessible name contains **Enroll**. |
+| Enroll (submit) | — | The submit control **of the enrollment form** — the single form that holds the `course_user_id` participant select above. Its accessible name contains **Enroll**. |
+
+The Enroll submit is identified as *that form's* submit, not by its name alone:
+the enrollment page also carries **per-participant-row** controls, each in its own
+separate form (**Remove from run**; and, once later specs add them, any *Unenroll*
+or **Move to another run**). Those never share the enrollment form's
+`course_user_id` select, so a control whose accessible name merely *contains*
+"enroll" (e.g. a row's *Unenroll*) is not the Enroll submit. This keeps the
+control unambiguous on a build that renders such per-row buttons.
 
 The **Remove from run** control is a button labelled exactly *Remove from run*
 (already named under Pages). *(005 adds a **Move to another run** select; its

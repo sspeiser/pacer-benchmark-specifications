@@ -135,9 +135,16 @@ test.describe("Instructor-scoped navigation and the run's own overview", () => {
 
     await gotoRunEnrollments(page, COURSE_SLUG, "R4 Enroll");
     await page.locator('select[name="course_user_id"]').selectOption({ label: "pam (pam@test.local)" });
-    // The add action is a button whose accessible name contains "Enroll"
-    // (spec 003, Enrollment control contract) — not "the first submit inside main".
-    await page.getByRole("button", { name: "Enroll" }).click();
+    // The add action is a button named ~"Enroll" (spec 003, Enrollment control
+    // contract) INSIDE the enrollment form — scoped to the form that holds the
+    // participant <select name="course_user_id"> (schema-pinned; the per-row
+    // Remove/Unenroll forms carry course_user_id as a hidden input, not a select).
+    // A bare getByRole("button",{name:"Enroll"}) is a case-insensitive SUBSTRING
+    // match that also resolves per-row "Unenroll" / "Enroll in this Run" buttons an
+    // implementation may render → strict-mode violation on a correct build. The spec
+    // mandates the label, not the absence of those extra controls, so scope, don't drop.
+    const enrollForm = page.locator('form:has(select[name="course_user_id"])');
+    await enrollForm.getByRole("button", { name: /enroll/i }).click();
     await page.waitForLoadState("networkidle");
     await expect(page.locator("body")).toContainText("Enrolled pam in R4 Enroll.");
 
@@ -196,7 +203,7 @@ test.describe("Instructor-scoped navigation and the run's own overview", () => {
 
     await gotoRunsList(page, COURSE_SLUG, { status: "all", scope: "all" });
     await control(runRow(page, "R5 View Action"), "View").click();
-    await expect(page).toHaveURL(/\/overview\//);
+    await expect(page).toHaveURL(/\/overview\/?(?:[?#]|$)/); // trailing slash not spec-mandated
     await expect(page.getByRole("heading", { name: "R5 View Action", exact: true })).toBeVisible();
   });
 
