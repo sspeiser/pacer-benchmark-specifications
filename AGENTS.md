@@ -134,7 +134,8 @@ an element only by something the specification actually mandates. Concretely:
 | Visible text a requirement itself states (a flash message, a status badge) | ✅ | The requirement fixes it. |
 | `getByRole("link", …)` for a control the spec calls an *action* | ❌ | Pins the element type. Use `control()`. |
 | `a[href*="…"]`, `toHaveURL(/…/)` for a path the spec never states | ❌ | Pins one implementation's routing. |
-| A CSS class, an `id`, a DOM position (`.first()` on an unscoped selector, `nth-child`) | ❌ | Pins one implementation's markup. |
+| A **required trailing slash** in a URL/href assertion — `toHaveURL(/\/x\//)` — on a route the spec states without one | ❌ | An impl serving `.../x` (no slash) navigates correctly but false-fails. A **stack bias**: Django appends slashes, go/fastapi/next need not. See below. |
+| A CSS class, an `id`, a DOM position (`.first()` on an unscoped selector, `nth-child`) — including a **status by its colour class** (`.status-green`) | ❌ | Pins one implementation's markup. Match a status by the **exact text the spec mandates** (`On track`), never a colour class. |
 | A **non-retrying query straight after an action** — `count()`, `isVisible()`, `textContent()`, `innerText()` following a `click()` | ❌ | Pins one implementation's **navigation model**. See below. |
 | A **substring name match** on a mandated label — `getByRole(…, { name: "X" })` without an anchor — when another control's name is a **superstring** of `X` | ❌ | Substring-matches the adjacent, spec-permitted label too; strict-mode-fails a correct build. See below. |
 | An **`exact` text match** a spec-permitted qualifier would break — `getByText("Passed", { exact: true })` where the spec allows `Passed (late)` | ❌ | Over-tight: excludes a rendering the spec permits, failing a correct build. See below. |
@@ -194,6 +195,73 @@ failed on cosmetic differences, and those failures were reported as capability g
 cause was found. An agent given full sight of the failing test still could not "fix" it —
 there was nothing wrong with its implementation. **A test that fails a correct implementation
 is a defect in the test, and it silently corrupts every measurement taken with it.**
+
+**Routes: never require a trailing slash the spec does not mandate.** `toHaveURL(new RegExp("/results/"))`
+and `/\/overview\//` demand a trailing slash after the last path segment. An implementation that serves
+`.../results` (no slash) has navigated correctly, but the assertion false-fails it — and this is a **stack
+bias**, not noise: Django appends a slash (`APPEND_SLASH`), while go / fastapi / next need not, so the whole
+group of record-results tests failed on `pacer-java` at spec-002 while every other stack passed (2026-07-25).
+A route is a stated invariant *up to* its trailing slash; assert only that far. Write `/\/results\/?(?:[?#]|$)/`
+— slash optional, then end-of-string or a query/hash — and the same for `href` checks (`…/overview\/?$`).
+
+**When a spec relocates, removes or renames behaviour, audit the tests that still assume the old shape.**
+The suite is cumulative: a later spec's run is graded against every earlier file too. So when spec 003 moved
+the per-participant Status from the course-wide `/instructor/overview/` onto each run's own overview, the
+baseline test that still navigated to the old page and required its table **false-failed a build that
+correctly relocated it** — while the reference build, which happened to keep the old page, passed, so the
+suite silently rewarded the reference's choice (invariant 11 again; found 2026-07-25 on sonnet's spec-003
+`go`/`django`/`fastapi`). The rule: a spec that supersedes behaviour must, in the same commit, **move the
+coverage** — delete or rewrite the now-obsolete assertions and re-assert the behaviour at its new location,
+matched by the **new spec's** mandated identifiers (there, the per-run Status by its mandated text
+`On track` / `Behind` / `At risk`, not a `.status-green` class). Grading a relocated behaviour at its old
+location tests a build on a change the spec did not ask it to keep.
+
+### Detecting these before you cut a tag
+
+These defects are invisible in review and obvious after one honest run — so catch them **before** a run,
+mechanically, then let the empirical net catch the rest.
+
+**1. Static lint (run it in CI and before every tag):**
+
+```bash
+python3 playwright/scripts/lint_suite.py          # HIGH findings fail; REVIEW findings inform
+python3 playwright/scripts/lint_suite.py --strict # also fail on REVIEW
+```
+
+It greps the suite for the mechanical shape of each class above: required trailing slashes, non-retrying
+reads used in assertions, CSS-class / id / `nth-child` locators, position locators (`[type="submit"].first()`)
+that are acted on, substring `getByRole` names, and over-tight `exact:true`. **HIGH** is near-always a
+defect; **REVIEW** is legitimate only when the locator is scoped to a container or anchored — confirm each,
+and mark a reviewed exception inline with `// lint-ok: <reason>`. The lint is a net, not a proof: it finds
+the *shapes*, not every instance.
+
+**2. The reviewer's checklist** — for anything the lint cannot see (a name the spec is silent about, a
+relocated behaviour): does every locator key on something **this** spec mandates (accessible name, a
+schema-pinned `name=`, a stated route up to its trailing slash, requirement-stated visible text)? Does any
+new spec supersede behaviour whose old tests still run? If a control has no natural handle, is it in that
+spec's **Control contract** section?
+
+**3. The empirical net (once implementations exist).** Static analysis cannot know what an implementation
+will render. Two live checks stand on top of the lint:
+
+- **Validate before you measure** (see `pacer-experiments`, invariant 12): a **full-access reference build
+  plus a cross-stack pilot must be green before any model matrix is launched.** Every artifact found so far
+  was invisible in review and surfaced on the first honest cross-stack run.
+- **Regrade against the corpus of archived renderings.** When a suite is changed, re-grade the already-archived
+  implementations against it: a green rung that stays green and a genuine red that stays red confirm no new
+  false-red; a red→green **flip on a behaviourally-correct build** is the artifact you just removed.
+
+Interpreting failures without fooling yourself — the traps that cost us a day (2026-07-25):
+
+- **A "flaky" cell is not a flaky test.** Each replication attempt is a *different implementation*; a cell
+  that both passes and fails across attempts is usually the agent getting it right some attempts and wrong
+  others — genuine variance, not a suite defect. The only honest discriminator is to **re-grade the same
+  failing commit against the fixed suite**: it flips ⇒ artifact; it stays red ⇒ genuine.
+- **A strong model failing is a canary, not a verdict.** The reference (full-access Opus) failing a test is
+  the cheapest signal that the *test* may be wrong — but confirm by regrade; the reference can also just have
+  produced a poor implementation on that attempt.
+- **Ask whether a class penalises one stack.** The trailing-slash defect hit only `pacer-java`. A defect that
+  correlates with a stack is a bias, and biases are the failures that most look like capability results.
 
 ### Fixtures and the seeding contract
 
