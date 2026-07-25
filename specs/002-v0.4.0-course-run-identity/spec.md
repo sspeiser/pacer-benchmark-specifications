@@ -118,7 +118,9 @@ a placeholder into the displayed title.
       own overview, is added in `003` once that page exists.)*
     - A run missing any of instructor, study program or course level shows
       the exact text **Needs review** in place of the missing value in that
-      cell.
+      cell. Editing the run to set all three (through the edit form) removes
+      every such cell, so the run is no longer flagged — this, and only this,
+      clears the indicator; no separate acknowledge/dismiss action exists.
   - Sort order: **semester descending** (newest first), then **study program
     ascending**, then **course level ascending**. A run whose semester is
     unset (Needs review) sorts last.
