@@ -27,6 +27,23 @@ never asked to make fails every agent uniformly and looks exactly like a capabil
 
 ## Re-pointings
 
+### 2026-07-25 — the terminating re-cut (spec-002..005): all coupling classes closed at once
+`v0.4.0 → d26515c`, `v0.4.1 → d449e2d`, `v0.4.2 → 155d646`, `v0.4.3 → 0078245`. `v0.3.0`
+**unchanged** — spec-001 had no firing artifact (verified empirically; its file-10/13 variants
+predate the `/results/` URL checks), so it is not re-cut and its runs stay valid. Backups of the
+pre-move commits: `pre-hardening/v0.4.{0,1,2,3}`. Fixes, all corpus-validated against the archived
+renderings: (1) **enroll + backlink** substring locators scoped/anchored; (2) **trailing-slash URL
+over-specification** relaxed (`toHaveURL(/…\//)` → `/…\/?(?:[?#]|$)/`) across record-results /
+overview navigation — a real **java-stack bias** (java served `.../results` without a slash);
+(3) **participant Status relocated** from the removed course-wide overview (baseline test 02) onto
+each run's own overview (test 15), matched by the spec-mandated text `On track/Behind/At risk`, not
+a `.status-green` class; (4) proactive hardening — non-retry reads → retrying assertions, run-form
+and move submits form-scoped, needs-review clearing clarified (no measurement change; greens held).
+Superseding **every** spec-002..005 run (they sit at several older SHAs — the original cut and the
+2026-07-22/24 re-cuts); all are quarantined and re-run. The class catalogue + a static lint that
+detects these before a tag is cut were added to `AGENTS.md` / `playwright/scripts/lint_suite.py`
+the same day.
+
 ### 2026-07-24 (b) — spec-003 back-link locator: redundant matching links (multiplicity)
 
 | Tag | Old SHA | New SHA | Backup |
