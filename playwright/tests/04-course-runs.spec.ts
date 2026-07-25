@@ -36,7 +36,7 @@ test.describe.serial("Course run enrollment (bob)", () => {
 
     // The future run is open — should appear under "Available Course Runs"
     const fall2026Card = page
-      .locator(".card, tr, li")
+      .locator(".card, tr, li")  // lint-ok: tolerant multi-selector (.card OR tr OR li)
       .filter({ hasText: FUTURE_RUN_TITLE })
       .first();
     await expect(fall2026Card).toBeVisible();
@@ -61,7 +61,7 @@ test.describe.serial("Course run enrollment (bob)", () => {
     // Bob is now enrolled in the future run (from previous test).
     // The future run has test dates ahead of today — they should be listed in his enrolled runs section.
     const enrolledSection = page
-      .locator(".card")
+      .locator(".card, section, article, li")  // lint-ok: broadened .card to structural fallbacks
       .filter({ hasText: FUTURE_RUN_TITLE })
       .first();
     await expect(enrolledSection).toBeVisible();

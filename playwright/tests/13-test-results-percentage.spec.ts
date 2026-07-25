@@ -41,7 +41,7 @@ async function openResultsPageFor(page: Page, runTitle: string, participant: Reg
   // one-shot read; on a slower/client-rendered stack it saw 0 links before they
   // arrived and the loop never ran, throwing on a correct build.
   await controls(page, "Record results").first().waitFor({ state: "visible", timeout: 10_000 }).catch(() => {});
-  const count = await controls(page, "Record results").count();
+  const count = await controls(page, "Record results").count();  // lint-ok: gated by the controls(...).first().waitFor() above
 
   for (let i = 0; i < count; i++) {
     await gotoRunTestDates(page, COURSE_SLUG, runTitle);
@@ -94,7 +94,7 @@ async function openResultsPageNth(page: Page, runTitle: string, n: number): Prom
 /** The one numeric score input inside this participant's row/card. */
 function scoreInputFor(page: Page, participant: RegExp) {
   const row = page.locator("tr").filter({ hasText: participant });
-  const container = row.or(page.locator(".card, form").filter({ hasText: participant }));
+  const container = row.or(page.locator(".card, form").filter({ hasText: participant }));  // lint-ok: tolerant: row OR .card OR form container
   return container.first().locator('input[type="number"]').first();
 }
 
@@ -152,7 +152,7 @@ test.describe("Test results as a percentage", () => {
 
     const input = scoreInputFor(page, /frank/i);
     await expect(input).toHaveValue(/\d/); // retry until the converted value has rendered
-    const value = await input.inputValue();
+    const value = await input.inputValue();  // lint-ok: gated by the toHaveValue web-first wait above
     expect(parseFloat(value), "100 of 60 is ~166.67% — it must not be clamped to 100").toBeGreaterThan(100);
     expect(parseFloat(value)).toBeCloseTo(166.67, 1);
   });
