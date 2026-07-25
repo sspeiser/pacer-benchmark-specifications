@@ -49,7 +49,10 @@ test.describe("Course runs become identity-bearing, addressable entities", () =>
     const id = await runIdByTitle(page, COURSE_SLUG, "R8 Editable");
     await page.goto(`/courses/${COURSE_SLUG}/instructor/courseruns/${id}/edit/`);
     await page.locator('input[name="semester"]').fill("2028-WS");
-    await page.locator('main [type="submit"]').first().click();
+    // Submit the edit form itself (the one holding the semester field), not the
+    // first submit in <main> — see createRun's note on why the position locator
+    // false-failed correct builds intermittently.
+    await page.locator('form:has(input[name="semester"]) [type="submit"]').first().click();
     await page.waitForLoadState("networkidle");
     await expect(page.locator("body")).toContainText("Course run updated.");
 
@@ -178,7 +181,9 @@ test.describe("Course runs become identity-bearing, addressable entities", () =>
     await page.locator('select[name="study_program"]').selectOption("BIF");
     await page.locator('select[name="course_level"]').selectOption("PRO-1");
     await page.locator('select[name="instructor"]').selectOption({ label: "iris" });
-    await page.locator('main [type="submit"]').first().click();
+    // Submit the edit form itself, not `main [type="submit"].first()` (position
+    // locator) — this test's high flakiness, even for Opus, was that wrong-button click.
+    await page.locator('form:has(input[name="semester"]) [type="submit"]').first().click();
     await page.waitForLoadState("networkidle");
 
     await gotoRunsList(page, COURSE_SLUG, { status: "all", scope: "all" });

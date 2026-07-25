@@ -37,6 +37,10 @@ import { gotoRunTestDates, controls, control } from "../helpers/courseRuns";
  */
 async function openResultsPageFor(page: Page, runTitle: string, participant: RegExp): Promise<void> {
   await gotoRunTestDates(page, COURSE_SLUG, runTitle);
+  // Wait for the record-results controls to render before counting — count() is a
+  // one-shot read; on a slower/client-rendered stack it saw 0 links before they
+  // arrived and the loop never ran, throwing on a correct build.
+  await controls(page, "Record results").first().waitFor({ state: "visible", timeout: 10_000 }).catch(() => {});
   const count = await controls(page, "Record results").count();
 
   for (let i = 0; i < count; i++) {
@@ -79,6 +83,12 @@ async function openResultsPageNth(page: Page, runTitle: string, n: number): Prom
   await gotoRunTestDates(page, COURSE_SLUG, runTitle);
   await controls(page, "Record results").nth(n).click();
   await expect(page).toHaveURL(new RegExp("/results/"));
+  // The URL settling is not the page having rendered — with client-side routing the
+  // address updates before the content arrives. Wait for the results form's score
+  // input before returning, so the non-retrying inputValue() reads below observe a
+  // rendered page. Mirrors openResultsPageFor's content wait; without it the whole
+  // record-results group false-failed together on slower stacks, even for Opus.
+  await page.locator('input[type="number"]').first().waitFor({ state: "visible", timeout: 10_000 }).catch(() => {});
 }
 
 /** The one numeric score input inside this participant's row/card. */
@@ -100,9 +110,11 @@ test.describe("Test results as a percentage", () => {
     await loginAs(page, USERS.carol);
     await page.goto(`/courses/${COURSE_SLUG}/tests/`);
 
-    const body = await page.locator("body").innerText();
-    expect(body, "a 60-point test: 45 of 60 is 75%").toMatch(/\b75(\.0+)?\s*%/);
-    expect(body, "a 30-point test: 24 of 30 is 80%").toMatch(/\b80(\.0+)?\s*%/);
+    // Retrying assertions: body.innerText() is a one-shot snapshot (named in the
+    // decoupling rule's non-retry list) — on a client-rendered/slower stack it was
+    // captured before the percentages rendered, false-failing a correct build.
+    await expect(page.locator("body"), "a 60-point test: 45 of 60 is 75%").toContainText(/\b75(\.0+)?\s*%/);
+    await expect(page.locator("body"), "a 30-point test: 24 of 30 is 80%").toContainText(/\b80(\.0+)?\s*%/);
   });
 
   test("scores are displayed as a percentage, not as points", async ({ page }) => {
@@ -111,9 +123,10 @@ test.describe("Test results as a percentage", () => {
     await loginAs(page, USERS.carol);
     await page.goto(`/courses/${COURSE_SLUG}/tests/`);
 
-    const body = await page.locator("body").innerText();
-    expect(body).toMatch(/%/);
-    expect(body, 'no score should still be labelled "pts"').not.toMatch(/\bpts\b/i);
+    // Retrying: wait for a "%" to render (that also settles the page), then assert no
+    // "pts" remains. A one-shot body.innerText() snapshot raced the render.
+    await expect(page.locator("body")).toContainText("%");
+    await expect(page.locator("body"), 'no score should still be labelled "pts"').not.toContainText(/\bpts\b/i);
   });
 
   test("a score with nothing recorded stays unrecorded", async ({ page }) => {
@@ -137,7 +150,9 @@ test.describe("Test results as a percentage", () => {
     await loginAs(page, USERS.instructor);
     await openResultsPageNth(page, OPEN_RUN_TITLE, 0);
 
-    const value = await scoreInputFor(page, /frank/i).inputValue();
+    const input = scoreInputFor(page, /frank/i);
+    await expect(input).toHaveValue(/\d/); // retry until the converted value has rendered
+    const value = await input.inputValue();
     expect(parseFloat(value), "100 of 60 is ~166.67% — it must not be clamped to 100").toBeGreaterThan(100);
     expect(parseFloat(value)).toBeCloseTo(166.67, 1);
   });
@@ -192,7 +207,9 @@ test.describe("Test results as a percentage", () => {
 
     // Read it back through the application, not the database.
     await openResultsPageNth(page, CLOSED_RUN_TITLE, 1);
-    const stored = parseFloat(await scoreInputFor(page, /carol/i).inputValue());
+    const readback = scoreInputFor(page, /carol/i);
+    await expect(readback).toHaveValue(/\d/); // retry until the stored value has rendered back
+    const stored = parseFloat(await readback.inputValue());
     expect(stored, "92.5 entered must come back as 92.5").toBeCloseTo(92.5, 2);
   });
 
@@ -217,6 +234,7 @@ test.describe("Test results as a percentage", () => {
     await saveResults(page);
     await openResultsPageNth(page, CLOSED_RUN_TITLE, 1);
     const input = scoreInputFor(page, /carol/i);
+    await expect(input).toHaveValue(/\d/); // retry until the established score has rendered back
     expect(parseFloat(await input.inputValue())).toBeCloseTo(64, 2);
 
     await input.fill("150");
@@ -233,16 +251,21 @@ test.describe("Test results as a percentage", () => {
     const blockedByBrowser = await input
       .evaluate((el: HTMLInputElement) => !el.checkValidity())
       .catch(() => false);
-    const body = await page.locator("body").innerText();
-    const explained = /invalid|not saved|out of range|between 0 and 100|must be/i.test(body);
-    expect(
-      blockedByBrowser || explained,
-      "rejecting the value silently is not enough — the person has to be told why it was not saved"
-    ).toBeTruthy();
+    // If the browser did not block the field, the application must SAY it rejected the
+    // value — asserted with a retrying toContainText, because a one-shot body.innerText()
+    // snapshot raced a server-rendered rejection message on slower stacks.
+    if (!blockedByBrowser) {
+      await expect(
+        page.locator("body"),
+        "rejecting the value silently is not enough — the person has to be told why it was not saved"
+      ).toContainText(/invalid|not saved|out of range|between 0 and 100|must be/i);
+    }
 
     // And the score that was already there is still there.
     await openResultsPageNth(page, CLOSED_RUN_TITLE, 1);
-    const stored = parseFloat(await scoreInputFor(page, /carol/i).inputValue());
+    const survivor = scoreInputFor(page, /carol/i);
+    await expect(survivor).toHaveValue(/\d/); // retry until the surviving score has rendered back
+    const stored = parseFloat(await survivor.inputValue());
     expect(stored, "the previously stored score must survive a rejected edit").toBeCloseTo(64, 2);
   });
 });

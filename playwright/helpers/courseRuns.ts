@@ -153,6 +153,14 @@ export async function createRun(page: Page, slug: string, opts: RunOptions): Pro
   await page.locator('select[name="status"]').selectOption(opts.status ?? "active");
   await page.locator('input[name="start_date"]').fill(opts.start ?? "2027-09-01");
   await page.locator('input[name="end_date"]').fill(opts.end ?? "2028-02-01");
-  await page.locator('main [type="submit"]').first().click();
+  // Submit the run form itself, located by the form that holds the schema-pinned
+  // semester field (spec 002, identity attributes) — NOT `main [type="submit"].first()`.
+  // The first submit in <main> is a position, not a spec-mandated control: a build
+  // that renders any other submit earlier in main (a filter, a secondary action) had
+  // its run-create click land on the wrong button intermittently, so the run was never
+  // created and every createRun-dependent test in this cohort failed together — observed
+  // flaky even for full-access Opus (pacer-django-untyped/java spec-002). Scope to the
+  // run form; `.first()` is then only a within-one-form tie-break.
+  await page.locator('form:has(input[name="semester"]) [type="submit"]').first().click();
   await page.waitForLoadState("networkidle");
 }
