@@ -47,14 +47,18 @@ async function openResultsPageFor(page: Page, runTitle: string, participant: Reg
     await gotoRunTestDates(page, COURSE_SLUG, runTitle);
     await controls(page, "Record results").nth(i).click();
     await expect(page).toHaveURL(/\/results\/?(?:[?#]|$)/); // trailing slash not spec-mandated
-    // The URL settling is not the page having rendered — with client-side routing the
-    // address updates before the content arrives. count() does not retry; waitFor()
-    // does. Without this the helper asks the previous page, gets 0 for every link, and
-    // throws on a correct implementation (measured on pacer-next: click() returned
-    // after 88 ms, the page after 931 ms). The timeout means "not this one".
-    const listed = await page
-      .getByText(participant)
-      .first()
+    // "Listed" means this participant has a score input on this page — i.e. they
+    // are being graded here — not merely that their name appears somewhere: an
+    // "add participant" picker (specs/007) names every participant on every date,
+    // so a bare name match would falsely accept the first date. scoreInputFor is
+    // scoped to their own grade row and needs a score field, so it is absent on a
+    // date where they are not registered.
+    //
+    // waitFor (not an immediate check) is deliberate: with client-side routing the
+    // URL settles before the content renders. count() would not retry; the timeout
+    // is what means "not this one" (measured on pacer-next: click() returned after
+    // 88 ms, the page after 931 ms).
+    const listed = await scoreInputFor(page, participant)
       .waitFor({ state: "visible", timeout: 10_000 })
       .then(() => true, () => false);
     if (listed) {
@@ -91,11 +95,30 @@ async function openResultsPageNth(page: Page, runTitle: string, n: number): Prom
   await page.locator('input[type="number"]').first().waitFor({ state: "visible", timeout: 10_000 }).catch(() => {});
 }
 
-/** The one numeric score input inside this participant's row/card. */
+/**
+ * The one numeric score input that belongs to this participant on the
+ * record-results page.
+ *
+ * Scoped to the participant's OWN row/card: the *innermost* container that both
+ * names them and holds a score input. `.last()` (not `.first()`) picks that inner
+ * container over a page-wide grade form that also names everyone — an outer form's
+ * start tag precedes its rows, so the row is later in document order. Requiring the
+ * container to hold a number input also ignores controls that merely repeat
+ * participant names without a score field, such as an "add participant" picker
+ * (added by specs/007). This makes the locator independent of row order and of
+ * where other name-bearing controls sit on the page.
+ *
+ * (Hardened at v0.6.0. Earlier tags carry the previous, order-dependent version;
+ * it happened to work only because the participants it targeted sorted first.)
+ */
 function scoreInputFor(page: Page, participant: RegExp) {
-  const row = page.locator("tr").filter({ hasText: participant });
-  const container = row.or(page.locator(".card, form").filter({ hasText: participant }));
-  return container.first().locator('input[type="number"]').first();
+  return page
+    .locator("tr, .card, form")
+    .filter({ hasText: participant })
+    .filter({ has: page.locator('input[type="number"]') })
+    .last()
+    .locator('input[type="number"]')
+    .first();
 }
 
 test.describe("Test results as a percentage", () => {

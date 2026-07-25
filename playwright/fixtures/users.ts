@@ -74,6 +74,26 @@ export const USERS = {
    * registered-nothing-recorded (awaiting), test 6 never-registered (Overdue).
    */
   oscar: { email: "oscar@test.local", password: "testpass" },
+
+  // --- Registration-correction fixtures, introduced with specs/007. All are
+  // participants in the finished (closed) run; the corrections happen on that
+  // run's exam date (SPEC007_EXAM_DATE_INDEX in seed.py). Nobody else watches
+  // them; the tests mutate their registrations. ---
+
+  /** Walk-in candidate — not registered on the exam date; add for a chosen test. */
+  wadd: { email: "wadd@test.local", password: "testpass" },
+  /** Walk-in candidate — passed test 1, so next-not-yet-passed is test 2. */
+  wnext: { email: "wnext@test.local", password: "testpass" },
+  /** Walk-in candidate — add, then mark attended with no score. */
+  wattend: { email: "wattend@test.local", password: "testpass" },
+  /** Walk-in candidate — added registration must show in their own tests view. */
+  wview: { email: "wview@test.local", password: "testpass" },
+  /** Registered for the wrong test (test 4); passed test 1 → next is test 2. */
+  wwrong: { email: "wwrong@test.local", password: "testpass" },
+  /** Registered for test 3 with a recorded grade — a test change must keep it. */
+  wkeep: { email: "wkeep@test.local", password: "testpass" },
+  /** Registered for test 4 — adding them again for test 4 is refused as a duplicate. */
+  wdup: { email: "wdup@test.local", password: "testpass" },
 } as const;
 
 export const COURSE_SLUG = "java-programmierung";

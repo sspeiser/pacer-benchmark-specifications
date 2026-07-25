@@ -248,6 +248,7 @@ def seed(db_path: str, password_hash: str) -> None:
         _reset_cohorts_state(db, schedule)  # wipe cohort/test-created state first
         _seed_cohorts(db, schedule)
         _seed_test_outcome_fixtures(db, schedule)  # spec 006 — oscar's outcome states
+        _seed_registration_correction_fixtures(db, schedule)  # spec 007 — corrections
 
     write_runs_manifest(schedule)
     db.close()
@@ -463,6 +464,10 @@ def _seed_users(db: sqlite3.Connection, password_hash: str) -> None:
 
     # spec 006 (test outcome states). oscar — a participant nobody else watches.
     _upsert_user(db, "oscar@test.local", password_hash)
+
+    # spec 007 (registration corrections). People nobody else's tests watch.
+    for email in SPEC007_EMAILS:
+        _upsert_user(db, email, password_hash)
 
 
 def _reset_test_state(db: sqlite3.Connection, schedule: dict) -> None:
@@ -857,6 +862,7 @@ def _seed_consent(db: sqlite3.Connection) -> None:
         "eve@test.local",
         "grace@test.local",
         "oscar@test.local",
+        *SPEC007_EMAILS,
     ]
     for email in consented:
         uid = _get_id(db, "users", email=email)
@@ -1134,6 +1140,118 @@ def _seed_test_outcome_fixtures(db: sqlite3.Connection, schedule: dict) -> None:
     result(4, attended=1, passed=1, points=48)      # Passed: attended + passing grade
     register(5)                                     # Registered, nothing recorded -> awaiting
     # test 6: deliberately never registered -> Overdue
+
+
+# spec 007 (registration corrections) fixture people. Nobody else's tests watch
+# them. The tests MUTATE their registrations (add walk-ins, change tests), so
+# _seed_registration_correction_fixtures wipes and rebuilds their state on each
+# re-seed. Enrolled in the finished ("closed") run so every date is past.
+SPEC007_EMAILS = [
+    "wadd@test.local",     # walk-in candidate — add for an explicitly chosen test
+    "wnext@test.local",    # walk-in candidate — add defaulting to next not-yet-passed
+    "wattend@test.local",  # walk-in candidate — add, then mark attended, no score
+    "wview@test.local",    # walk-in candidate — added registration shows in their own view
+    "wwrong@test.local",   # registered for the wrong test — change to next not-yet-passed
+    "wkeep@test.local",    # registered with a grade — a test change must preserve it
+    "wdup@test.local",     # registered for two tests — moving one onto the other is refused
+]
+
+# The closed run's test date the corrections happen on (0-based, in schedule order).
+SPEC007_EXAM_DATE_INDEX = 3
+
+
+def _seed_registration_correction_fixtures(db: sqlite3.Connection, schedule: dict) -> None:
+    """spec 007 — instructor corrections on the record-results page.
+
+    Seeded in the baseline shape (points); the implementation's migration carries
+    it forward. Idempotent: wipes these people's own rows first.
+    """
+    course_id = _get_id(db, "courses", slug="java-programmierung")
+    instructor_id = _get_id(db, "users", email="instructor@test.local")
+    recorded_at = datetime(2025, 10, 1, 10, 0, tzinfo=timezone.utc).isoformat()
+
+    closed_run_id = db.execute(
+        "SELECT id FROM course_runs WHERE course_id=? AND title=?",
+        (course_id, schedule["closed"]["title"]),
+    ).fetchone()["id"]
+    dates = db.execute(
+        "SELECT id FROM test_dates WHERE course_run_id=? ORDER BY scheduled_at",
+        (closed_run_id,),
+    ).fetchall()
+    tests_by_number = {
+        row["running_number"]: row["id"]
+        for row in db.execute(
+            "SELECT id, running_number FROM tests WHERE course_id=?", (course_id,)
+        ).fetchall()
+    }
+    exam_date_id = dates[SPEC007_EXAM_DATE_INDEX]["id"]
+    prior_date_id = dates[0]["id"]
+
+    ids = [_get_id(db, "users", email=e) for e in SPEC007_EMAILS]
+    ph = ",".join("?" * len(ids))
+    db.execute(
+        f"DELETE FROM test_results WHERE test_registration_id IN "
+        f"(SELECT id FROM test_registrations WHERE user_id IN ({ph}))",
+        ids,
+    )
+    db.execute(f"DELETE FROM test_registrations WHERE user_id IN ({ph})", ids)
+    db.execute(f"DELETE FROM course_run_enrollments WHERE user_id IN ({ph})", ids)
+    db.execute(
+        f"DELETE FROM course_users WHERE user_id IN ({ph}) AND course_id=?",
+        [*ids, course_id],
+    )
+
+    for email in SPEC007_EMAILS:
+        uid = _get_id(db, "users", email=email)
+        db.execute(
+            """INSERT INTO course_users (user_id, course_id, is_participant, is_instructor, pace, granted_at, updated_at)
+               VALUES (?,?,1,0,'sprint',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)""",
+            (uid, course_id),
+        )
+        db.execute(
+            """INSERT INTO course_run_enrollments (user_id, course_run_id, sequence, enrolled_at)
+               VALUES (?,?,1,CURRENT_TIMESTAMP)""",
+            (uid, closed_run_id),
+        )
+
+    def register(email: str, test_number: int, test_date_id: int) -> int:
+        uid = _get_id(db, "users", email=email)
+        test_id = tests_by_number[test_number]
+        db.execute(
+            """INSERT INTO test_registrations (user_id, test_id, test_date_id, registered_at)
+               VALUES (?,?,?,?)
+               ON CONFLICT(user_id, test_id, test_date_id) DO NOTHING""",
+            (uid, test_id, test_date_id, recorded_at),
+        )
+        return db.execute(
+            "SELECT id FROM test_registrations WHERE user_id=? AND test_id=? AND test_date_id=?",
+            (uid, test_id, test_date_id),
+        ).fetchone()["id"]
+
+    def record(reg_id: int, attended: int, passed: int | None, points: int | None) -> None:
+        db.execute(
+            """INSERT INTO test_results
+               (test_registration_id, attended, passed, points, notes, recorded_at, recorded_by_id)
+               VALUES (?,?,?,?,'',?,?)
+               ON CONFLICT(test_registration_id) DO UPDATE SET
+                 attended=excluded.attended, passed=excluded.passed, points=excluded.points""",
+            (reg_id, attended, passed, points, recorded_at, instructor_id),
+        )
+
+    # wnext and wwrong have passed test 1 (on the prior date) -> next not-yet-passed is test 2.
+    for email in ("wnext@test.local", "wwrong@test.local"):
+        record(register(email, 1, prior_date_id), attended=1, passed=1, points=48)
+
+    # wwrong is registered for test 4 on the exam date — the wrong test.
+    register("wwrong@test.local", 4, exam_date_id)
+
+    # wkeep is registered for test 3 on the exam date, already graded (attended, passed, a score).
+    record(register("wkeep@test.local", 3, exam_date_id), attended=1, passed=1, points=24)
+
+    # wdup is registered for test 4 on the exam date — re-adding that same test is refused.
+    register("wdup@test.local", 4, exam_date_id)
+
+    # wadd, wattend, wview are enrolled but NOT registered on the exam date — walk-ins.
 
 
 # ---------------------------------------------------------------------------
