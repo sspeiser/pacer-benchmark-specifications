@@ -63,6 +63,17 @@ export const USERS = {
    * Must never appear on a run's overview.
    */
   stan: { email: "stan@test.local", password: "testpass" },
+
+  // --- Test-outcome fixture, introduced with specs/006. Nobody else watches him. ---
+
+  /**
+   * Participant, sprint pace, the finished (closed) run only — so every test is
+   * past due. His six tests span every outcome state: test 1 attended+fail
+   * (Failed), test 2 attended+scored-but-ungraded (awaiting), test 3 absent
+   * (Overdue, never Failed), test 4 attended+pass (Passed), test 5
+   * registered-nothing-recorded (awaiting), test 6 never-registered (Overdue).
+   */
+  oscar: { email: "oscar@test.local", password: "testpass" },
 } as const;
 
 export const COURSE_SLUG = "java-programmierung";

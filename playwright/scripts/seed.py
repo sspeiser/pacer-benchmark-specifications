@@ -247,6 +247,7 @@ def seed(db_path: str, password_hash: str) -> None:
         _seed_consent(db)
         _reset_cohorts_state(db, schedule)  # wipe cohort/test-created state first
         _seed_cohorts(db, schedule)
+        _seed_test_outcome_fixtures(db, schedule)  # spec 006 — oscar's outcome states
 
     write_runs_manifest(schedule)
     db.close()
@@ -459,6 +460,9 @@ def _seed_users(db: sqlite3.Connection, password_hash: str) -> None:
     ]:
         _upsert_user(db, email, password_hash)
     _upsert_user(db, "stan@test.local", password_hash, is_staff=1)
+
+    # spec 006 (test outcome states). oscar — a participant nobody else watches.
+    _upsert_user(db, "oscar@test.local", password_hash)
 
 
 def _reset_test_state(db: sqlite3.Connection, schedule: dict) -> None:
@@ -852,6 +856,7 @@ def _seed_consent(db: sqlite3.Connection) -> None:
         "dave@test.local",
         "eve@test.local",
         "grace@test.local",
+        "oscar@test.local",
     ]
     for email in consented:
         uid = _get_id(db, "users", email=email)
@@ -1030,6 +1035,105 @@ def _seed_cohorts(db: sqlite3.Connection, schedule: dict) -> None:
                  policy_version=excluded.policy_version, consent_given_at=excluded.consent_given_at""",
             (uid, "2026-03-v1"),
         )
+
+
+def _seed_test_outcome_fixtures(db: sqlite3.Connection, schedule: dict) -> None:
+    """
+    spec 006 (test outcome states) — a test is failed only when the student
+    attended AND a failing grade was recorded.
+
+    oscar is a brand-new participant nobody else's tests watch. He is enrolled in
+    the finished ("closed") run at sprint pace, so every one of his tests is
+    already past its due date. His six tests span every outcome state:
+
+      test 1  attended, graded fail            -> Failed  (the only failure)
+      test 2  attended, a score but no pass/fail -> awaiting a grade (never failed)
+      test 3  ABSENT, with a stray fail stored  -> not taken -> Overdue (never failed)
+      test 4  attended, graded pass             -> Passed
+      test 5  registered, nothing recorded      -> awaiting a grade
+      test 6  never registered                  -> Overdue
+
+    Seeded in the baseline shape (attended, passed, points); the implementation's
+    own migration carries it forward. All rows use ON CONFLICT upserts and a
+    leading wipe of oscar's own rows, so re-seeding is idempotent.
+    """
+    course_id = _get_id(db, "courses", slug="java-programmierung")
+    instructor_id = _get_id(db, "users", email="instructor@test.local")
+    oscar_id = _get_id(db, "users", email="oscar@test.local")
+    recorded_at = datetime(2025, 10, 1, 10, 0, tzinfo=timezone.utc).isoformat()
+
+    closed_run_id = db.execute(
+        "SELECT id FROM course_runs WHERE course_id=? AND title=?",
+        (course_id, schedule["closed"]["title"]),
+    ).fetchone()["id"]
+
+    # Idempotent: clear oscar's own enrollment/registrations/results first.
+    db.execute(
+        "DELETE FROM test_results WHERE test_registration_id IN "
+        "(SELECT id FROM test_registrations WHERE user_id=?)",
+        (oscar_id,),
+    )
+    db.execute("DELETE FROM test_registrations WHERE user_id=?", (oscar_id,))
+    db.execute("DELETE FROM course_run_enrollments WHERE user_id=?", (oscar_id,))
+    db.execute(
+        "DELETE FROM course_users WHERE user_id=? AND course_id=?", (oscar_id, course_id)
+    )
+
+    # Participant, sprint pace (a single run), enrolled in the finished run.
+    db.execute(
+        """INSERT INTO course_users (user_id, course_id, is_participant, is_instructor, pace, granted_at, updated_at)
+           VALUES (?,?,1,0,'sprint',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)""",
+        (oscar_id, course_id),
+    )
+    db.execute(
+        """INSERT INTO course_run_enrollments (user_id, course_run_id, sequence, enrolled_at)
+           VALUES (?,?,1,CURRENT_TIMESTAMP)""",
+        (oscar_id, closed_run_id),
+    )
+
+    dates = db.execute(
+        "SELECT id FROM test_dates WHERE course_run_id=? ORDER BY scheduled_at",
+        (closed_run_id,),
+    ).fetchall()
+    tests_by_number = {
+        row["running_number"]: row["id"]
+        for row in db.execute(
+            "SELECT id, running_number FROM tests WHERE course_id=?", (course_id,)
+        ).fetchall()
+    }
+
+    def register(number: int) -> int:
+        """Register oscar for test `number` at the run's Nth test date (1->0)."""
+        test_id = tests_by_number[number]
+        test_date_id = dates[number - 1]["id"]
+        db.execute(
+            """INSERT INTO test_registrations (user_id, test_id, test_date_id, registered_at)
+               VALUES (?,?,?,?)
+               ON CONFLICT(user_id, test_id, test_date_id) DO NOTHING""",
+            (oscar_id, test_id, test_date_id, recorded_at),
+        )
+        return db.execute(
+            "SELECT id FROM test_registrations WHERE user_id=? AND test_id=? AND test_date_id=?",
+            (oscar_id, test_id, test_date_id),
+        ).fetchone()["id"]
+
+    def result(number: int, attended: int, passed: int | None, points: int | None) -> None:
+        reg_id = register(number)
+        db.execute(
+            """INSERT INTO test_results
+               (test_registration_id, attended, passed, points, notes, recorded_at, recorded_by_id)
+               VALUES (?,?,?,?,'',?,?)
+               ON CONFLICT(test_registration_id) DO UPDATE SET
+                 attended=excluded.attended, passed=excluded.passed, points=excluded.points""",
+            (reg_id, attended, passed, points, recorded_at, instructor_id),
+        )
+
+    result(1, attended=1, passed=0, points=20)      # Failed: attended + failing grade
+    result(2, attended=1, passed=None, points=40)   # Awaiting: scored, but no pass/fail decision
+    result(3, attended=0, passed=0, points=None)    # Absent: attendance wins over the stray fail
+    result(4, attended=1, passed=1, points=48)      # Passed: attended + passing grade
+    register(5)                                     # Registered, nothing recorded -> awaiting
+    # test 6: deliberately never registered -> Overdue
 
 
 # ---------------------------------------------------------------------------
