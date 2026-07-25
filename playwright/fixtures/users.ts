@@ -109,6 +109,12 @@ export const USERS = {
   mahead: { email: "mahead@test.local", password: "testpass" },
   /** Passed T1 & T2, never attempted T3 → next T3, a first try. */
   mfirsttry: { email: "mfirsttry@test.local", password: "testpass" },
+
+  // --- Student-detail fixture, introduced with specs/009. Enrolled in two runs,
+  // with a finished + an in-progress unit and a full test history. Nobody watches. ---
+
+  /** Two runs; unit 1 finished, unit 2 in progress; T1 pass 85%, T2 fail, T3 no-show, T4 awaiting. */
+  olive: { email: "olive@test.local", password: "testpass" },
 } as const;
 
 /** The dedicated run whose overview specs/008 asserts on (matches seed.py). */
