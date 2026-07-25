@@ -46,7 +46,7 @@ async function openResultsPageFor(page: Page, runTitle: string, participant: Reg
   for (let i = 0; i < count; i++) {
     await gotoRunTestDates(page, COURSE_SLUG, runTitle);
     await controls(page, "Record results").nth(i).click();
-    await expect(page).toHaveURL(new RegExp("/results/"));
+    await expect(page).toHaveURL(/\/results\/?(?:[?#]|$)/); // trailing slash not spec-mandated
     // The URL settling is not the page having rendered — with client-side routing the
     // address updates before the content arrives. count() does not retry; waitFor()
     // does. Without this the helper asks the previous page, gets 0 for every link, and
@@ -82,7 +82,7 @@ async function saveResults(page: Page): Promise<void> {
 async function openResultsPageNth(page: Page, runTitle: string, n: number): Promise<void> {
   await gotoRunTestDates(page, COURSE_SLUG, runTitle);
   await controls(page, "Record results").nth(n).click();
-  await expect(page).toHaveURL(new RegExp("/results/"));
+  await expect(page).toHaveURL(/\/results\/?(?:[?#]|$)/); // trailing slash not spec-mandated
   // The URL settling is not the page having rendered — with client-side routing the
   // address updates before the content arrives. Wait for the results form's score
   // input before returning, so the non-retrying inputValue() reads below observe a
