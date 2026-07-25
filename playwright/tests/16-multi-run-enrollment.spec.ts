@@ -69,7 +69,8 @@ test.describe("Multi-run enrollment, cross-run progress, and moving participants
     for (const title of ["R3 Run Iris", "R3 Run Ivan"]) {
       await gotoRunEnrollments(page, COURSE_SLUG, title);
       await page.locator('select[name="course_user_id"]').selectOption({ label: "pam (pam@test.local)" });
-      await page.getByRole("button", { name: "Enroll" }).click();
+      const enrollForm = page.locator('form:has(select[name="course_user_id"])');
+      await enrollForm.getByRole("button", { name: /enroll/i }).click();
       await page.waitForLoadState("networkidle");
     }
 
@@ -123,8 +124,13 @@ test.describe("Multi-run enrollment, cross-run progress, and moving participants
 
     await gotoRunEnrollments(page, COURSE_SLUG, CLOSED_RUN_TITLE);
     const nickRow = page.locator("tr").filter({ hasText: USERS.nick.email });
-    await nickRow.locator('select[name="target_run_id"]').selectOption({ label: "R10 Target" });
-    await nickRow.getByRole("button", { name: "Move to another run" }).click();
+    // Scope both the target select and the submit to the row's move form (the form
+    // holding the schema-pinned target_run_id select), mirroring the enroll form-scope:
+    // a bare row-level getByRole name is a case-insensitive substring, so pinning the
+    // control to its own form keeps it unambiguous if the row renders other actions.
+    const moveForm = nickRow.locator('form:has(select[name="target_run_id"])');
+    await moveForm.locator('select[name="target_run_id"]').selectOption({ label: "R10 Target" });
+    await moveForm.getByRole("button", { name: /move to another run/i }).click();
     await page.waitForLoadState("networkidle");
     await expect(page.locator("body")).toContainText("Moved nick to R10 Target.");
 
@@ -177,7 +183,8 @@ test.describe("Multi-run enrollment, cross-run progress, and moving participants
     // Enroll dana into the Demo run.
     await gotoRunEnrollments(page, COURSE_SLUG, "R12 Demo");
     await page.locator('select[name="course_user_id"]').selectOption({ label: "dana (dana@test.local)" });
-    await page.getByRole("button", { name: "Enroll" }).click();
+    const enrollForm = page.locator('form:has(select[name="course_user_id"])');
+    await enrollForm.getByRole("button", { name: /enroll/i }).click();
     await page.waitForLoadState("networkidle");
     await expect(page.locator("body")).toContainText("Enrolled dana in R12 Demo.");
 

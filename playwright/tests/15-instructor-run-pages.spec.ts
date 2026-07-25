@@ -102,6 +102,30 @@ test.describe("Instructor-scoped navigation and the run's own overview", () => {
     await expect(overviewRow(page, USERS.bob.email)).toHaveCount(0);
   });
 
+  // --- R2 (NEW): the per-run overview shows each participant's overall Status ---
+  //
+  // Relocated here from the course-wide instructor overview (baseline test 02),
+  // which spec 003 supersedes: the per-participant Status the course-wide page
+  // showed "before" is now scoped to one run's roster (spec 003 R2). Requiring
+  // the old course-wide page at /instructor/overview/ false-failed a build that
+  // correctly relocated it (measured: sonnet spec-003, go/django/fastapi). The
+  // Status is matched by the exact vocabulary the SPEC mandates — "On track",
+  // "Behind" or "At risk" — never by a CSS class (.status-green) the spec never
+  // names; a status badge located by colour class encodes the reference's markup.
+
+  test("a run's overview shows each participant's overall Status", async ({ page }) => {
+    await loginAs(page, USERS.instructor);
+    // carol is enrolled in the closed run (baseline fixture) with a full record.
+    await gotoRunOverview(page, COURSE_SLUG, CLOSED_RUN_TITLE);
+    const carolRow = overviewRow(page, USERS.carol.email);
+    await expect(carolRow).toBeVisible();
+    // Spec 003 R2 mandates an overall Status badge reading exactly one of these.
+    // (Which one is schedule-derived and not pinned here — spec 004 R3 notes it
+    // may differ per run — so assert the mandated vocabulary is present, not a
+    // specific value.)
+    await expect(carolRow).toContainText(/\b(On track|Behind|At risk)\b/);
+  });
+
   // --- R3: a run's test-dates page lists dates with record/export and generate ---
 
   test("a run's test-dates page lists its dates with record, export and generate", async ({ page }) => {
@@ -135,9 +159,16 @@ test.describe("Instructor-scoped navigation and the run's own overview", () => {
 
     await gotoRunEnrollments(page, COURSE_SLUG, "R4 Enroll");
     await page.locator('select[name="course_user_id"]').selectOption({ label: "pam (pam@test.local)" });
-    // The add action is a button whose accessible name contains "Enroll"
-    // (spec 003, Enrollment control contract) — not "the first submit inside main".
-    await page.getByRole("button", { name: "Enroll" }).click();
+    // The add action is a button named ~"Enroll" (spec 003, Enrollment control
+    // contract) INSIDE the enrollment form — scoped to the form that holds the
+    // participant <select name="course_user_id"> (schema-pinned; the per-row
+    // Remove/Unenroll forms carry course_user_id as a hidden input, not a select).
+    // A bare getByRole("button",{name:"Enroll"}) is a case-insensitive SUBSTRING
+    // match that also resolves per-row "Unenroll" / "Enroll in this Run" buttons an
+    // implementation may render → strict-mode violation on a correct build. The spec
+    // mandates the label, not the absence of those extra controls, so scope, don't drop.
+    const enrollForm = page.locator('form:has(select[name="course_user_id"])');
+    await enrollForm.getByRole("button", { name: /enroll/i }).click();
     await page.waitForLoadState("networkidle");
     await expect(page.locator("body")).toContainText("Enrolled pam in R4 Enroll.");
 
@@ -167,9 +198,21 @@ test.describe("Instructor-scoped navigation and the run's own overview", () => {
     const overview = `/courses/${COURSE_SLUG}/instructor/courseruns/${id}/overview/`;
     for (const sub of ["schedule", "testdates", "enrollments"]) {
       await page.goto(`/courses/${COURSE_SLUG}/instructor/courseruns/${id}/${sub}/`);
-      const back = page.getByRole("link", { name: "Back to course run" });
-      await expect(back).toBeVisible();
-      await expect(back).toHaveAttribute("href", overview);
+      // The spec mandates a "Back to course run" link to the run's overview. Match by
+      // that load-bearing label, with an end-of-word boundary so the adjacent plural
+      // "Back to course runs" (the back-to-LIST link) does NOT match. Do NOT use strict
+      // mode: an implementation may legitimately render more than one affordance to the
+      // same overview — e.g. a plain text link AND a "← Back to course run" styled
+      // button — and both are correct. So require at least one such link to be visible,
+      // and require EVERY matching link to point at the overview; a redundant pair is
+      // tolerated, while a mislabelled or mis-targeted link is still caught. (A bare
+      // substring, or a strict single-element match, false-failed correct builds: first
+      // on the plural suffix, then on this decorative-prefix duplication.)
+      const back = page.getByRole("link", { name: /back to course run\b/i });
+      await expect(back.first()).toBeVisible();
+      const hrefs = await back.evaluateAll((els) => els.map((e) => e.getAttribute("href")));
+      expect(hrefs.length).toBeGreaterThan(0);
+      for (const href of hrefs) expect(href).toBe(overview);
     }
   });
 
@@ -184,7 +227,7 @@ test.describe("Instructor-scoped navigation and the run's own overview", () => {
 
     await gotoRunsList(page, COURSE_SLUG, { status: "all", scope: "all" });
     await control(runRow(page, "R5 View Action"), "View").click();
-    await expect(page).toHaveURL(/\/overview\//);
+    await expect(page).toHaveURL(/\/overview\/?(?:[?#]|$)/); // trailing slash not spec-mandated
     await expect(page.getByRole("heading", { name: "R5 View Action", exact: true })).toBeVisible();
   });
 
