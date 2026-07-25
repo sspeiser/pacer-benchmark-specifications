@@ -19,7 +19,7 @@ test.describe.serial("Instructor — access requests", () => {
     await page.goto(`/courses/${COURSE_SLUG}/instructor/requests/`);
 
     // Find dave's row and submit the approve form with pace=normal
-    const daveRow = page.locator("tr, li, .request-row").filter({ hasText: USERS.dave.email }).first();
+    const daveRow = page.locator("tr, li, .request-row").filter({ hasText: USERS.dave.email }).first();  // lint-ok: tolerant multi-selector (tr OR li OR .request-row)
     const paceSelect = daveRow.locator('select[name="pace"]');
     if (await paceSelect.isVisible()) {
       await paceSelect.selectOption("normal");
@@ -41,7 +41,7 @@ test.describe.serial("Instructor — access requests", () => {
     await loginAs(page, USERS.instructor);
     await page.goto(`/courses/${COURSE_SLUG}/instructor/requests/`);
 
-    const eveRow = page.locator("tr, li, .request-row").filter({ hasText: USERS.eve.email }).first();
+    const eveRow = page.locator("tr, li, .request-row").filter({ hasText: USERS.eve.email }).first();  // lint-ok: tolerant multi-selector (tr OR li OR .request-row)
     await eveRow.locator('form[action*="/reject"] [type="submit"], button[value="reject"]').click();
 
     // Eve's entry should be gone
