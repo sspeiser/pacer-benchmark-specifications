@@ -124,8 +124,13 @@ test.describe("Multi-run enrollment, cross-run progress, and moving participants
 
     await gotoRunEnrollments(page, COURSE_SLUG, CLOSED_RUN_TITLE);
     const nickRow = page.locator("tr").filter({ hasText: USERS.nick.email });
-    await nickRow.locator('select[name="target_run_id"]').selectOption({ label: "R10 Target" });
-    await nickRow.getByRole("button", { name: "Move to another run" }).click();
+    // Scope both the target select and the submit to the row's move form (the form
+    // holding the schema-pinned target_run_id select), mirroring the enroll form-scope:
+    // a bare row-level getByRole name is a case-insensitive substring, so pinning the
+    // control to its own form keeps it unambiguous if the row renders other actions.
+    const moveForm = nickRow.locator('form:has(select[name="target_run_id"])');
+    await moveForm.locator('select[name="target_run_id"]').selectOption({ label: "R10 Target" });
+    await moveForm.getByRole("button", { name: /move to another run/i }).click();
     await page.waitForLoadState("networkidle");
     await expect(page.locator("body")).toContainText("Moved nick to R10 Target.");
 

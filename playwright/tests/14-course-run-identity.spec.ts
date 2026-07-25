@@ -95,8 +95,10 @@ test.describe("Course runs become identity-bearing, addressable entities", () =>
     // Narrowing the status filter to Active hides the Demo and Completed runs.
     await gotoRunsList(page, COURSE_SLUG, { status: "active", scope: "all" });
     await expect(runRow(page, "R5 Some Active")).toBeVisible();
-    await expect(runRow(page, "R5 Some Demo")).toHaveCount(0);
-    await expect(runRow(page, CLOSED_RUN_TITLE)).toHaveCount(0);
+    // Absence checks use the un-narrowed row locator (not runRow's .first()), so
+    // toHaveCount(0) asserts that NO row matches, not merely that a first one is absent.
+    await expect(page.locator("table tbody tr").filter({ hasText: "R5 Some Demo" })).toHaveCount(0);
+    await expect(page.locator("table tbody tr").filter({ hasText: CLOSED_RUN_TITLE })).toHaveCount(0);
   });
 
   test("the list is sorted by semester descending", async ({ page }) => {
