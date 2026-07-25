@@ -52,7 +52,7 @@ test.describe.serial("Instructor — test dates", () => {
     const recordLink = control(page, "Record results");
     await expect(recordLink).toBeVisible();
     await recordLink.click();
-    await expect(page).toHaveURL(new RegExp("/results/"));
+    await expect(page).toHaveURL(/\/results\/?(?:[?#]|$)/); // trailing slash not spec-mandated
     await expect(page.locator("h1, h2").first()).toBeVisible();
   });
 
@@ -60,7 +60,7 @@ test.describe.serial("Instructor — test dates", () => {
     await loginAs(page, USERS.instructor);
     await gotoRunTestDates(page, COURSE_SLUG, CLOSED_RUN_TITLE);
     await control(page, "Record results").click();
-    await expect(page).toHaveURL(new RegExp("/results/"));
+    await expect(page).toHaveURL(/\/results\/?(?:[?#]|$)/); // trailing slash not spec-mandated
 
     // isVisible() does NOT retry. click() returns as soon as the click is dispatched,
     // and toHaveURL settling above is not the same as the page having rendered — with
@@ -91,7 +91,7 @@ test.describe.serial("Instructor — test dates", () => {
     if (download) {
       expect(download.suggestedFilename()).toMatch(/\.csv$/i);
     } else {
-      await expect(page).toHaveURL(new RegExp("/export/|/csv"));
+      await expect(page).toHaveURL(/\/export\/?|\/csv/); // trailing slash not spec-mandated
     }
   });
 });
