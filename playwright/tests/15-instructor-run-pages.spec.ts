@@ -195,7 +195,13 @@ test.describe("Instructor-scoped navigation and the run's own overview", () => {
   test("the schedule, test-dates and enrollments pages link back to the run overview", async ({ page }) => {
     await loginAs(page, USERS.instructor);
     const id = await runIdByTitle(page, COURSE_SLUG, CLOSED_RUN_TITLE);
-    const overview = `/courses/${COURSE_SLUG}/instructor/courseruns/${id}/overview/`;
+    // The spec states this route; it does not mandate a trailing slash on it. Django's
+    // APPEND_SLASH serves ".../overview/", go/fastapi/next may serve ".../overview" and
+    // navigate identically. So match the destination with the slash OPTIONAL — an exact
+    // string compare here is the D-url stack bias in a new shape (see below).
+    const overviewRe = new RegExp(
+      `^/courses/${COURSE_SLUG}/instructor/courseruns/${id}/overview/?(?:[?#]|$)`,
+    );
     for (const sub of ["schedule", "testdates", "enrollments"]) {
       await page.goto(`/courses/${COURSE_SLUG}/instructor/courseruns/${id}/${sub}/`);
       // The spec mandates a "Back to course run" link to the run's overview. Match by
@@ -212,7 +218,12 @@ test.describe("Instructor-scoped navigation and the run's own overview", () => {
       await expect(back.first()).toBeVisible();
       const hrefs = await back.evaluateAll((els) => els.map((e) => e.getAttribute("href")));
       expect(hrefs.length).toBeGreaterThan(0);
-      for (const href of hrefs) expect(href).toBe(overview);
+      // Match the destination, not its spelling: `expect(href).toBe(".../overview/")`
+      // demanded the trailing slash and false-failed go/java builds whose link navigates
+      // correctly (2026-07-26). Two other assertions on this very target — the menu entry
+      // above and the View action below, the latter commented "trailing slash not
+      // spec-mandated" — already treat the slash as optional; this one contradicted them.
+      for (const href of hrefs) expect(href).toMatch(overviewRe);
     }
   });
 
