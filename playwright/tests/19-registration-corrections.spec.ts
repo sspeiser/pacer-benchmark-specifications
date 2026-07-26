@@ -92,7 +92,7 @@ async function currentTest(page: Page, username: string): Promise<string> {
   const col = headers.indexOf("test");
   expect(col, `record-results grid must have a "Test" column`).toBeGreaterThanOrEqual(0);
   await expect(gridRow(page, username)).toBeVisible(); // row must have rendered before the non-retrying read
-  return (await gridRow(page, username).locator("td").nth(col).innerText()).trim();
+  return (await gridRow(page, username).locator("td").nth(col).innerText()).trim(); // lint-ok: gated by the retrying toBeVisible() on the line above
 }
 
 /** The score input on a participant's grade row. */
