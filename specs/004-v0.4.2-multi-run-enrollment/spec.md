@@ -115,6 +115,9 @@ enrolled in, so neither changes when the participant is moved between runs
 
 ### Messages
 
+`<participant>` is the participant's **username**, as fixed in
+[`003`](../003-v0.4.1-instructor-run-pages/spec.md)'s Messages section.
+
 - Moving a participant to another run: **"Moved `<participant>` to `<title>`."**
 
 ## Existing data
