@@ -36,14 +36,16 @@ who reaches these pages sees them, but not the controls, and is told why.
 1. Creating or editing a course run, and enrolling, moving or removing a
    participant in a run, is available to any instructor of the course (or a
    staff user). A participant who is not an instructor has no such control,
-   and any attempt to change an enrollment is refused with a message.
+   **is told why on the page itself — not only after a futile attempt** — and
+   any attempt to change an enrollment is refused with the same message.
    *(originally R11)*
 
 ## User Interface
 
 ### Messages
 
-- A participant (non-instructor) attempting to change an enrollment:
+- A participant (non-instructor) on a run's enrollments page — **both on
+  opening it and on any attempt to change an enrollment**:
   **"Only instructors can change enrollments."**
 
 ## Acceptance Criteria
@@ -53,7 +55,9 @@ who reaches these pages sees them, but not the controls, and is told why.
   change enrollments."**
 - The same participant, opening a run's enrollments page directly, sees the
   page (its **Back to course run** link, the roster) but not the enroll,
-  move or remove controls.
+  move or remove controls, **and is told why on that page:
+  "Only instructors can change enrollments."** — the Goal's "is told why"
+  applies on arrival, not only after an attempt that was never offered.
 - An instructor of the course, or a staff user, retains full use of enroll,
   move and remove exactly as specified in `003` and `004`.
 

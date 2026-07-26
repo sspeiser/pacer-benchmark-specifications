@@ -134,7 +134,10 @@ is unchanged except as below.
   participant**, that registers a chosen participant for a chosen test on this
   date. It presents two **selects**:
   - one to choose the **participant** — from the participants of the course, each
-    option shown by the participant's name;
+    option shown by the participant's **username** *(stated rather than "name":
+    the fixtures leave first and last name empty, so "the name" would resolve to a
+    different string in each implementation — see
+    [`003`](../003-v0.4.1-instructor-run-pages/spec.md))*;
   - one to choose the **test** — any test of the course, each option shown by title,
     defaulting to the chosen participant's next not-yet-passed test (Requirement 4);
     leaving it at that default registers them for the next not-yet-passed test.

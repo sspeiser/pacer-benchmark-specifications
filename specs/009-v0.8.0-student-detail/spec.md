@@ -77,10 +77,19 @@ it only shows.
 - **Navigation.** On the run overview (the course-run management page), a
   participant's **name is a link** whose accessible name is the student's name and
   which opens their detail page. Acceptance tests reach the page by clicking that
-  link, not by a fixed URL.
+  link, not by a fixed URL. The row itself carries the participant's **email**, as
+  [`003`](../003-v0.4.1-instructor-run-pages/spec.md) requires — that is how a test
+  picks the right row before clicking the link.
 
 - **The page.** Its heading is the **student's name**; it also shows their **email**
   and **pace**. It is reached only by an instructor.
+
+  *Throughout this spec, **the student's name** is the participant's **username** —
+  the identifier the enroll select shows before the parenthesised email
+  ([`003`](../003-v0.4.1-instructor-run-pages/spec.md)). It is stated because the
+  fixtures leave first and last name empty: without this, "the name" resolves to a
+  different string in every implementation and neither the heading nor the link's
+  accessible name is checkable.*
 
 - **Sections.** The page is organised into clearly-headed sections:
   - **Statistics** — the figures in Requirement 3.

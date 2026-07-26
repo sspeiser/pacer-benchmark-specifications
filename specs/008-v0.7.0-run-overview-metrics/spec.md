@@ -94,9 +94,13 @@ results.
 This all lives on the **run's overview page** — the participant table an instructor
 sees when managing a course run, reached from the course-run list (the page
 introduced in earlier specs). Its **next-unit** and **next-test** columns are removed
-(Requirement 5); its other existing columns (the participant's name, their **number
-of course runs**, unit and test progress, and overall status) stay; the change adds
-columns and a summary.
+(Requirement 5); its other existing columns (the participant's name **and email**,
+their **number of course runs**, unit and test progress, and overall status) stay;
+the change adds columns and a summary. *(The email is named explicitly here for the
+same reason as in [`003`](../003-v0.4.1-instructor-run-pages/spec.md): the fixtures
+give participants no first or last name, so a row identified only by "the name" is
+not identifiable across implementations, and the acceptance tests pick a participant's
+row by their email.)*
 
 - **Participant table — column changes.** Each participant row gains:
   - **Test failures** — the total-failed-sittings count (Requirement 1). This is the

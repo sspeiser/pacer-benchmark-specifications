@@ -39,6 +39,23 @@ function historyRow(page: Page, title: string) {
   return page.locator("tr").filter({ hasText: title });
 }
 
+/**
+ * A unit row, located by the unit's TITLE — which R5 mandates ("each identified by
+ * unit number and title"). The obvious `hasText: "Unit 1"` does not work: R5 fixes no
+ * label format, so "Einheit 1", "1. Einführung …" and "Unit 1" all satisfy it and a
+ * fixed string false-fails two of the three. Matching the number alone is worse — a
+ * bare `\b1\b` matches any row carrying a 1 (a date, a count). The seeded title is
+ * unique per unit, so it identifies the row without pinning a rendering.
+ */
+const UNIT_TITLE = {
+  1: "Einführung in die Java-Programmierung",
+  2: "Arrays und Kontrollfluss",
+} as const;
+
+function unitRow(page: Page, n: 1 | 2) {
+  return page.locator("tr").filter({ hasText: UNIT_TITLE[n] });
+}
+
 test.describe("Instructor student detail page", () => {
   test("clicking a student's name on the run overview opens their detail page", async ({ page }) => {
     // R1, R2. The heading check is inside the helper.
@@ -62,9 +79,13 @@ test.describe("Instructor student detail page", () => {
 
   test("the detail page shows a finished unit and an in-progress unit, distinctly", async ({ page }) => {
     // R5. olive finished unit 1 and has unit 2 in progress.
+    // R5 mandates "unit number and title", never a rendering — so match the number
+    // tolerantly, the way the baseline suite has always done it (05-units.spec.ts:23).
+    // `hasText: "Unit 1"` would false-fail a build labelling the row "Einheit 1" or
+    // "1. Introduction", both of which satisfy the requirement.
     await openOliveDetail(page);
-    await expect(page.locator("tr").filter({ hasText: "Unit 1" })).toContainText(/finished/i);
-    await expect(page.locator("tr").filter({ hasText: "Unit 2" })).toContainText(/in progress/i);
+    await expect(unitRow(page, 1)).toContainText(/finished/i);
+    await expect(unitRow(page, 2)).toContainText(/in progress/i);
   });
 
   test("an attended, graded sitting shows its percentage, pass/fail and attendance", async ({ page }) => {
