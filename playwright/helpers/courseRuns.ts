@@ -107,10 +107,10 @@ export async function runIdByTitle(
  */
 export async function instructorMenuEntryNames(page: Page): Promise<string[]> {
   const links = page.getByRole("link");
-  const count = await links.count();
+  const count = await links.count();  // lint-ok: iterates links on a settled page to build the menu list, not a post-action read
   const names: string[] = [];
   for (let i = 0; i < count; i++) {
-    names.push(((await links.nth(i).textContent()) ?? "").trim());
+    names.push(((await links.nth(i).textContent()) ?? "").trim()); // lint-ok: same settled-page iteration as the count() above, not a post-action read
   }
   const start = names.indexOf("Dashboard");
   const end = names.indexOf("Participants");

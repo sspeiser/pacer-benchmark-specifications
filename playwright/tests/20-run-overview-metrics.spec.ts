@@ -43,7 +43,12 @@ async function cellFor(page: Page, email: string, column: string): Promise<strin
   const table = participantTable(page);
   const col = await headerIndex(table, column);
   const row = table.locator("tbody tr").filter({ hasText: email });
-  return (await row.locator("td").nth(col).innerText()).trim();
+  // Gate the non-retrying read on a retrying assertion first: innerText() answers about
+  // whatever is rendered at that instant, so on a client-side-routing stack it can report
+  // the previous page and false-fail a correct build (AGENTS.md, "the rule is about WHEN a
+  // test looks"). Mirrors 19-registration-corrections.spec.ts.
+  await expect(row).toBeVisible();
+  return (await row.locator("td").nth(col).innerText()).trim(); // lint-ok: gated by the retrying toBeVisible() above
 }
 
 /** The Up-next and 2nd+-try counts for a course test, from the summary. */
@@ -52,6 +57,7 @@ async function summaryCounts(page: Page, testNumber: number): Promise<{ up: stri
   const up = await headerIndex(table, "up next");
   const retry = await headerIndex(table, "2nd+ try");
   const row = table.locator("tbody tr").filter({ hasText: new RegExp(`Test ${testNumber}:`) });
+  await expect(row).toBeVisible(); // gate the non-retrying reads below, as in cellFor
   return {
     up: (await row.locator("td").nth(up).innerText()).trim(),
     retry: (await row.locator("td").nth(retry).innerText()).trim(),
