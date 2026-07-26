@@ -122,9 +122,15 @@ sit among the five above.)*
     (→ `.../courseruns/<id>/testdates/`), and **Enrollments**
     (→ `.../courseruns/<id>/enrollments/`).
   - The participant table lists exactly the run's enrolled participants. Each
-    row shows the participant's name, their unit-completion and
-    test-completion figures, a **Failed** count of failed tests, their next
-    unit and next test, and an overall **Status** badge.
+    row shows the participant's name **and their email**, their
+    unit-completion and test-completion figures, a **Failed** count of failed
+    tests, their next unit and next test, and an overall **Status** badge.
+    *(The email is required explicitly, and that is deliberate: the fixtures
+    give participants no first or last name, so "the name" alone resolves to
+    whatever each implementation derives — a username, an email, or a
+    blank-name fallback — and the row's identity is then not checkable across
+    implementations. The email is the one identifier every implementation
+    has. Mirrors the enroll select's `<username> (<email>)` contract below.)*
   - Supports CSV export via `?format=csv`.
 
 - **Course-run test dates** —
@@ -142,7 +148,8 @@ sit among the five above.)*
 - **Course-run enrollments** —
   `courses/java-programmierung/instructor/courseruns/<id>/enrollments/`,
   heading **Enrollments — `<title>`**.
-  - Lists the participants enrolled in this run.
+  - Lists the participants enrolled in this run, each shown with their
+    **email** (same reason as the overview's participant table above).
   - A **Back to course run** link (→ the run's overview,
     `.../courseruns/<id>/overview/`).
   - **Enroll participant**: a select of the course's participants not already
@@ -191,6 +198,12 @@ above and keeps that stricter contract.
 
 ### Messages
 
+`<participant>` in every message below is the participant's **username** —
+the same identifier the enroll select shows before the parenthesised email.
+It is stated because the fixtures leave first and last name empty, so
+"the participant" alone would resolve to a different string in each
+implementation and the message would not be checkable.
+
 - Enrolling a participant in a run: **"Enrolled `<participant>` in `<title>`."**
 - Removing a participant from a run: **"Removed `<participant>` from `<title>`."**
 
@@ -202,8 +215,10 @@ inspecting the database.
 - The instructor menu shows a direct entry, labelled with the run's title,
   for each *Active* run the signed-in user is assigned to, and shows no
   **Overview** entry; each such entry opens that run's overview.
-- Opening one run's overview lists exactly that run's enrolled participants;
-  a participant enrolled only in a different run does not appear on it.
+- Opening one run's overview lists exactly that run's enrolled participants,
+  each row showing that participant's **email**; a participant enrolled only
+  in a different run does not appear on it. The run's enrollments page
+  identifies its roster the same way.
 - A run's overview heading shows its **title**, with the instructor and
   status badge beneath it (an unset instructor shown as **Needs review**).
 - A run's test-dates, schedule and enrollments pages each have a **Back to
