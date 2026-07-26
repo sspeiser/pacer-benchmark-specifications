@@ -70,11 +70,108 @@ CHECKS = [
      'exact:true rejects a spec-permitted qualifier ("Passed (late)"). Use a boundary match unless the spec mandates the WHOLE string with no decoration.'),
 ]
 
+# --- File-level checks: shapes a single line cannot see -------------------------------
+#
+# Both holes below were found the same way, on 2026-07-26: a per-line regex matched ONE
+# syntactic form of a class, and the suite expressed the same class in another form. The
+# lesson is structural — where a class can be spelled across two lines, the check must be
+# too, or "0 HIGH" means "no instance of the shape I happened to write down".
+
+# D-url, second shape: a path built into a VARIABLE with a trailing slash, then compared by
+# exact equality. `const o = \`/x/${id}/overview/\`; expect(href).toBe(o)` demands the slash
+# just as hard as `toHaveURL(/\/overview\//)` does, while looking nothing like it. This
+# false-failed pacer-go and pacer-java, whose backlinks navigate correctly without it.
+PATH_VAR = re.compile(r'\bconst\s+(\w+)\s*=\s*[`"\']\/[^`"\']*\/[`"\']')
+EXACT_CMP = re.compile(r'\.toBe\(\s*(\w+)\s*\)|toHaveAttribute\(\s*["\']href["\']\s*,\s*(\w+)\s*\)')
+
+# non-retry-read, every OTHER shape. The per-line rule matches `const x = await ….innerText(`;
+# the suite also writes it as `return (await ….innerText()).trim()` and as an object-literal
+# field `up: (await ….innerText()).trim()`. Enumerating shapes is how the first two holes
+# happened, so this matches the READ ITSELF wherever it appears and leans on the `// lint-ok:`
+# convention for the gated ones — over-reporting is the correct default for a class that
+# false-fails correct implementations.
+HELPER_READ = re.compile(r'await\s+[^;]*\.(innerText|textContent|inputValue|count|isVisible)\s*\(')
+
+
+# Verdicts already given, for lines that cannot carry a `// lint-ok:` marker because their
+# file is FROZEN under a tag that measured runs depend on. Keyed by the exact source line, not
+# by line number, so it survives edits elsewhere in the file. Each entry is a decision with a
+# reason — never a way to quiet a finding nobody looked at.
+ACCEPTED = {
+    'playwright/tests/13-test-results-percentage.spec.ts': {
+        ': await page.locator("body").innerText();':
+            "deliberate best-effort fallback: the CSV-export test reads the page body only "
+            "when no download event fired, and the value guards an `if` rather than an "
+            "assertion — the harm shape is 'asserts nothing', not 'false-fails'. File 13 is "
+            "frozen under v0.3.0 (32e4e02) with 86 measured spec-001 rows; editing it, even "
+            "to add a comment, would move the tag and break comparability (invariant 9).",
+    },
+}
+
+
+def file_level_findings(path, text):
+    out = []
+    lines = text.splitlines()
+    slash_vars = {}
+    for i, line in enumerate(lines, 1):
+        if "lint-ok:" in line:
+            continue
+        m = PATH_VAR.search(line)
+        if m:
+            slash_vars[m.group(1)] = i
+    for i, line in enumerate(lines, 1):
+        if "lint-ok:" in line or line.lstrip().startswith(("//", "*", "/*")):
+            continue
+        m = EXACT_CMP.search(line)
+        if m:
+            name = m.group(1) or m.group(2)
+            if name in slash_vars:
+                out.append(("url-trailing-slash-var", "HIGH", i, line.strip(),
+                            f'exact compare against `{name}` (a path ending in "/" built at '
+                            f'line {slash_vars[name]}) forces a trailing slash the spec does '
+                            f'not mandate. Compare with a regex: /…\\/?(?:[?#]|$)/.'))
+        if HELPER_READ.search(line):
+            # Two different harms, so two severities (AGENTS.md, "the damage takes two forms,
+            # one of which is invisible"):
+            #   value-bearing  -> the read feeds an assertion; a correct build FALSE-FAILS.
+            #   control-flow   -> `if (await x.isVisible())`; the block is skipped and the
+            #                     test passes HAVING ASSERTED NOTHING. Real, but a different
+            #                     failure, and the baseline suite is full of deliberate ones.
+            control_flow = re.match(r'(if|while)\s*\(', line.lstrip()) or ".catch(" in line
+            # A non-retrying read is LEGITIMATE when a retrying assertion has already waited
+            # for the thing it reads — that is the documented remedy, not a workaround, and
+            # the suite uses it deliberately (13-*: `await expect(readback).toHaveValue(/\d/)`
+            # then `inputValue()`; 19-*: `await expect(gridRow(…)).toBeVisible()` then
+            # `innerText()`). Detect the gate instead of demanding a hand-written lint-ok, so
+            # the frozen, measured files need no edit to pass.
+            gated = any("await expect(" in lines[j]
+                        for j in range(max(0, i - 4), i - 1))
+            if gated:
+                continue
+            rel = str(path.relative_to(ROOT.parent))
+            if line.strip() in ACCEPTED.get(rel, {}):
+                continue
+            out.append((
+                "non-retry-read-value" if not control_flow else "non-retry-read-branch",
+                "HIGH" if not control_flow else "REVIEW", i, line.strip(),
+                "non-retrying read feeding an assertion (directly, via `return`, or via an "
+                "object field). Gate it on a retrying assertion first, or return the LOCATOR "
+                "and use a web-first matcher."
+                if not control_flow else
+                "non-retrying read steering control flow — if it answers about the previous "
+                "page the branch is skipped and the test asserts nothing. Confirm it is "
+                "deliberate and mark it `// lint-ok: <why>`."))
+    return out
+
+
 def main():
     strict = "--strict" in sys.argv
     findings = []
     for f in sorted(TARGETS):
-        for i, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+        body = f.read_text(encoding="utf-8")
+        for cls, sev, ln, text, msg in file_level_findings(f, body):
+            findings.append((sev, cls, f.relative_to(ROOT.parent), ln, text, msg))
+        for i, line in enumerate(body.splitlines(), 1):
             stripped = line.lstrip()
             # skip comment-only lines (incl. JSDoc) and explicit suppressions
             if "lint-ok:" in line or stripped.startswith(("//", "*", "/*")):
