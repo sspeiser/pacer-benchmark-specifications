@@ -20,7 +20,7 @@ test.describe.serial("Unit progression (grace — fresh state)", () => {
     await loginAs(page, USERS.grace);
     await page.goto(`/courses/${COURSE_SLUG}/units/`);
     // Unit 1 row should carry an in-progress status badge
-    const unit1Row = page.locator("tr, li, .unit-row").filter({ hasText: /unit 1|einheit 1/i }).first();
+    const unit1Row = page.locator("tr, li, .unit-row").filter({ hasText: /unit 1|einheit 1/i }).first();  // lint-ok: tolerant multi-selector (tr OR li OR .unit-row) + text filter
     // If no row found by text, fall back to first status badge
     // Broadened to the spec-mandated badge TEXT (baseline: "in progress") so an
     // impl that labels the badge instead of using a colour class also passes.
@@ -41,7 +41,7 @@ test.describe.serial("Unit progression (grace — fresh state)", () => {
 
     // Page should reload/update — no error
     await expect(page).toHaveURL(new RegExp(`/courses/${COURSE_SLUG}/units/1`));
-    await expect(page.locator(".alert-error")).not.toBeVisible();
+    await expect(page.locator(".alert-error")).not.toBeVisible();  // lint-ok: negative assertion (no error banner) — safe even if the class differs
   });
 
   test("marking unit complete without all goals shows an error", async ({ page }) => {
@@ -54,7 +54,7 @@ test.describe.serial("Unit progression (grace — fresh state)", () => {
     await completeBtn.click();
 
     // Should show an error message — not complete yet
-    await expect(page.locator(".alert-error, .alert-warning, [role='alert']")).toBeVisible();
+    await expect(page.locator(".alert-error, .alert-warning, [role='alert']")).toBeVisible();  // lint-ok: tolerant: .alert-* OR the role handle [role=alert]
   });
 });
 

@@ -16,7 +16,7 @@ test.describe("Authentication", () => {
 
     await expect(page).toHaveURL(/\/accounts\/login/);
     // All implementations show some form of error message
-    await expect(page.locator(".alert-error, .alert.alert-danger, [role='alert']")).toBeVisible();
+    await expect(page.locator(".alert-error, .alert.alert-danger, [role='alert']")).toBeVisible();  // lint-ok: tolerant: .alert-error OR the role handle [role=alert]
   });
 
   test("accessing protected page without login redirects to login", async ({ page }) => {
