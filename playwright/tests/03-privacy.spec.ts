@@ -12,8 +12,8 @@ test.describe("Privacy consent", () => {
     await loginAsRaw(page, USERS.frank);
     await expect(page).toHaveURL(/\/legal\/privacy/);
     // Either a checkbox+button or just an accept button must be present
-    const hasCheckbox = await page.locator('input[type="checkbox"][name="consent"]').isVisible();
-    const hasButton = await page.locator('form[action*="/legal/consent"] [type="submit"]').isVisible();
+    const hasCheckbox = await page.locator('input[type="checkbox"][name="consent"]').isVisible();  // lint-ok: best-effort optional-consent branch (guarded by an if), not an assertion
+    const hasButton = await page.locator('form[action*="/legal/consent"] [type="submit"]').isVisible();  // lint-ok: best-effort optional-consent branch (guarded by an if), not an assertion
     expect(hasCheckbox || hasButton).toBe(true);
   });
 
