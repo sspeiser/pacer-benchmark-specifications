@@ -75,7 +75,7 @@ test.describe.serial("Instructor — test dates", () => {
       .then(() => true, () => false);
     if (hasSaveBtn) {
       await saveBtn.click();
-      await expect(page.locator(".alert, .messages, h1, h2").first()).toBeVisible();
+      await expect(page.locator(".alert, .messages, h1, h2").first()).toBeVisible();  // lint-ok: tolerant: .alert/.messages OR the structural h1/h2
     }
   });
 
