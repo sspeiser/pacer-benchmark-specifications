@@ -51,6 +51,34 @@ function passedRows(page: Page) {
     .filter({ hasNotText: /not\s+passed/i });
 }
 
+/**
+ * The index of a named column in the run overview's participant table.
+ *
+ * The **Course runs** count must be read by its column HEADING, which the spec
+ * mandates verbatim ("The participant table gains a **Course runs** column"), and
+ * never by position. `td.nth(1)` assumed the count sits in the second cell — true
+ * only for a layout that renders the participant's name and email in ONE cell.
+ * A build that gives the email its own column (equally spec-conforming: 003
+ * requires the email to be *in the row*, not in the name's cell) puts the email
+ * at index 1 and false-failed. Measured 2026-07-27 on pacer-go and pacer-java,
+ * where every other assertion of these tests passed; Sonnet and Opus builds of
+ * the SAME stacks passed only because they happened to choose the other layout.
+ *
+ * Mirrors headerIndex() in 20-run-overview-metrics.spec.ts, which already reads
+ * its columns this way.
+ */
+async function overviewColumnIndex(page: Page, heading: string): Promise<number> {
+  const headers = (await page.locator("table th").allTextContents()).map((h) =>
+    h.trim().toLowerCase(),
+  );
+  const idx = headers.indexOf(heading.toLowerCase());
+  expect(
+    idx,
+    `the participant table must have a "${heading}" column (found: ${JSON.stringify(headers)})`,
+  ).toBeGreaterThanOrEqual(0);
+  return idx;
+}
+
 test.describe("Multi-run enrollment, cross-run progress, and moving participants", () => {
   // --- R1, R5: a participant in two runs, each under its instructor; count = 2 ---
 
@@ -79,13 +107,15 @@ test.describe("Multi-run enrollment, cross-run progress, and moving participants
     await expect(page.locator("body")).toContainText("iris");
     let pamRow = overviewRow(page, USERS.pam.email);
     await expect(pamRow).toBeVisible();
-    await expect(pamRow.locator("td").nth(1)).toHaveText("2");
+    let runsCol = await overviewColumnIndex(page, "Course runs");
+    await expect(pamRow.locator("td").nth(runsCol)).toHaveText("2");
 
     await gotoRunOverview(page, COURSE_SLUG, "R3 Run Ivan");
     await expect(page.locator("body")).toContainText("ivan");
     pamRow = overviewRow(page, USERS.pam.email);
     await expect(pamRow).toBeVisible();
-    await expect(pamRow.locator("td").nth(1)).toHaveText("2");
+    runsCol = await overviewColumnIndex(page, "Course runs");
+    await expect(pamRow.locator("td").nth(runsCol)).toHaveText("2");
   });
 
   // --- R2: progress aggregates results across runs by test number ---
@@ -104,7 +134,8 @@ test.describe("Multi-run enrollment, cross-run progress, and moving participants
       await gotoRunOverview(page, COURSE_SLUG, title);
       const noraRow = overviewRow(page, USERS.nora.email);
       await expect(noraRow).toBeVisible();
-      await expect(noraRow.locator("td").nth(1)).toHaveText("2");
+      const runsCol = await overviewColumnIndex(page, "Course runs");
+      await expect(noraRow.locator("td").nth(runsCol)).toHaveText("2");
     }
   });
 
