@@ -29,9 +29,25 @@ async function openOliveDetail(page: Page) {
   await expect(page.getByRole("heading", { name: /olive/i })).toBeVisible();
 }
 
-/** A vertical statistics row's value, by its label. */
+/**
+ * A vertical statistics row's value, by its label.
+ *
+ * Takes the row's cells EXCEPT the one carrying the label. The plain
+ * `.locator("td")` assumed the label lives in a `<th>`, leaving exactly one `<td>`
+ * to assert on. A build that renders the pair as `<td>Course runs</td><td>2</td>`
+ * is equally spec-conforming — R3 names the statistics, not the markup that
+ * carries them — but yields two cells, and `toHaveText("2")` then fails on the
+ * element count rather than on the value. Same class as the position-coupled
+ * `td.nth(1)` removed from 16-multi-run-enrollment.spec.ts on 2026-07-27; caught
+ * by inspection here, before spec 009 had ever been run.
+ */
 function statValue(page: Page, label: string) {
-  return page.locator("tr").filter({ hasText: label }).locator("td");
+  return page
+    .locator("tr")
+    .filter({ hasText: label })
+    .locator("td")
+    .filter({ hasNotText: label })
+    .first();
 }
 
 /** A test-history row, by the test's title. */
