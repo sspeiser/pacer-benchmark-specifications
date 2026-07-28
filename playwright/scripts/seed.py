@@ -250,6 +250,7 @@ def seed(db_path: str, password_hash: str) -> None:
         _seed_test_outcome_fixtures(db, schedule)  # spec 006 — oscar's outcome states
         _seed_registration_correction_fixtures(db, schedule)  # spec 007 — corrections
         _seed_run_overview_metrics_fixtures(db, schedule)  # spec 008 — run metrics
+        _seed_student_detail_fixtures(db, schedule)  # spec 009 — student detail
 
     write_runs_manifest(schedule)
     db.close()
@@ -472,6 +473,10 @@ def _seed_users(db: sqlite3.Connection, password_hash: str) -> None:
 
     # spec 008 (run-overview metrics). A cohort nobody else's tests watch.
     for email in SPEC008_EMAILS:
+        _upsert_user(db, email, password_hash)
+
+    # spec 009 (student detail). One participant nobody else's tests watch.
+    for email in SPEC009_EMAILS:
         _upsert_user(db, email, password_hash)
 
 
@@ -869,6 +874,7 @@ def _seed_consent(db: sqlite3.Connection) -> None:
         "oscar@test.local",
         *SPEC007_EMAILS,
         *SPEC008_EMAILS,
+        *SPEC009_EMAILS,
     ]
     for email in consented:
         uid = _get_id(db, "users", email=email)
@@ -1141,7 +1147,15 @@ def _seed_test_outcome_fixtures(db: sqlite3.Connection, schedule: dict) -> None:
         )
 
     result(1, attended=1, passed=0, points=20)      # Failed: attended + failing grade
-    result(2, attended=1, passed=None, points=40)   # Awaiting: scored, but no pass/fail decision
+    # 42, not 40: test 2 is out of 60, and 40/60*100 = 66.66666666666667 is stored
+    # unrounded (the migration writes points/divisor*100 into a float). A build that gives
+    # the score input a finite step — step="0.01" is a defensible reading of "a percentage
+    # with two decimals" — then has the browser SILENTLY refuse to submit the whole form,
+    # and two spec-001 tests fail at spec-006 with zero POSTs ever reaching the server.
+    # 42/60*100 = 70.0 exactly. The state this row exists to seed (scored, no pass/fail
+    # decision) is unchanged; 18-* asserts the state, never the value.
+    # See findings/2026-07-28-step-mismatch-silent-form-rejection.md.
+    result(2, attended=1, passed=None, points=42)   # Awaiting: scored, but no pass/fail decision
     result(3, attended=0, passed=0, points=None)    # Absent: attendance wins over the stray fail
     result(4, attended=1, passed=1, points=48)      # Passed: attended + passing grade
     register(5)                                     # Registered, nothing recorded -> awaiting
@@ -1401,6 +1415,119 @@ def _seed_run_overview_metrics_fixtures(db: sqlite3.Connection, schedule: dict) 
     u = enroll("mfirsttry@test.local")
     record(register(u, 1, d1), 1, 1, 50)
     record(register(u, 2, d1), 1, 1, 50)
+
+
+# spec 009 (student detail). "olive" has a rich history the detail page shows:
+# enrolled in two runs; a finished unit and an in-progress one; and test sittings
+# covering an attended pass with a score, an attended fail, a no-show, and a
+# registration with no result yet. Nobody else's tests watch her.
+SPEC009_EMAILS = ["olive@test.local"]
+
+
+def _seed_student_detail_fixtures(db: sqlite3.Connection, schedule: dict) -> None:
+    """spec 009 — one participant with a full, known history."""
+    course_id = _get_id(db, "courses", slug="java-programmierung")
+    instructor_id = _get_id(db, "users", email="instructor@test.local")
+    recorded_at = datetime(2025, 10, 1, 10, 0, tzinfo=timezone.utc).isoformat()
+    olive_id = _get_id(db, "users", email="olive@test.local")
+
+    closed_run_id = db.execute(
+        "SELECT id FROM course_runs WHERE course_id=? AND title=?",
+        (course_id, schedule["closed"]["title"]),
+    ).fetchone()["id"]
+    open_run_id = db.execute(
+        "SELECT id FROM course_runs WHERE course_id=? AND title=?",
+        (course_id, schedule["open"]["title"]),
+    ).fetchone()["id"]
+    dates = db.execute(
+        "SELECT id FROM test_dates WHERE course_run_id=? ORDER BY scheduled_at",
+        (closed_run_id,),
+    ).fetchall()
+
+    # Idempotent reset of olive's own rows.
+    db.execute(
+        "DELETE FROM test_results WHERE test_registration_id IN "
+        "(SELECT id FROM test_registrations WHERE user_id=?)",
+        (olive_id,),
+    )
+    db.execute("DELETE FROM test_registrations WHERE user_id=?", (olive_id,))
+    db.execute("DELETE FROM unit_progress WHERE user_id=?", (olive_id,))
+    db.execute("DELETE FROM course_run_enrollments WHERE user_id=?", (olive_id,))
+    db.execute(
+        "DELETE FROM course_users WHERE user_id=? AND course_id=?", (olive_id, course_id)
+    )
+
+    # Participant, normal pace, enrolled in two runs (closed #1, open #2).
+    db.execute(
+        """INSERT INTO course_users (user_id, course_id, is_participant, is_instructor, pace, granted_at, updated_at)
+           VALUES (?,?,1,0,'normal',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)""",
+        (olive_id, course_id),
+    )
+    for run_id, seq in ((closed_run_id, 1), (open_run_id, 2)):
+        db.execute(
+            """INSERT INTO course_run_enrollments (user_id, course_run_id, sequence, enrolled_at)
+               VALUES (?,?,?,CURRENT_TIMESTAMP)""",
+            (olive_id, run_id, seq),
+        )
+
+    # Unit progress: unit 1 finished, unit 2 in progress (started, not finished).
+    def unit_id(number: int) -> int:
+        return db.execute(
+            "SELECT id FROM units WHERE course_id=? AND running_number=?",
+            (course_id, number),
+        ).fetchone()["id"]
+
+    db.execute(
+        """INSERT INTO unit_progress (user_id, unit_id, started_at, finished_at)
+           VALUES (?,?,?,?)""",
+        (
+            olive_id,
+            unit_id(1),
+            datetime(2025, 9, 1, tzinfo=timezone.utc).isoformat(),
+            datetime(2025, 9, 15, tzinfo=timezone.utc).isoformat(),
+        ),
+    )
+    db.execute(
+        """INSERT INTO unit_progress (user_id, unit_id, started_at, finished_at)
+           VALUES (?,?,?,NULL)""",
+        (olive_id, unit_id(2), datetime(2025, 10, 1, tzinfo=timezone.utc).isoformat()),
+    )
+
+    tests_by_number = {
+        row["running_number"]: row["id"]
+        for row in db.execute(
+            "SELECT id, running_number FROM tests WHERE course_id=?", (course_id,)
+        ).fetchall()
+    }
+
+    def register(number: int, date_id: int) -> int:
+        db.execute(
+            """INSERT INTO test_registrations (user_id, test_id, test_date_id, registered_at)
+               VALUES (?,?,?,?) ON CONFLICT(user_id, test_id, test_date_id) DO NOTHING""",
+            (olive_id, tests_by_number[number], date_id, recorded_at),
+        )
+        return db.execute(
+            "SELECT id FROM test_registrations WHERE user_id=? AND test_id=? AND test_date_id=?",
+            (olive_id, tests_by_number[number], date_id),
+        ).fetchone()["id"]
+
+    def record(reg_id: int, attended: int, passed: int | None, points: int | None) -> None:
+        db.execute(
+            """INSERT INTO test_results
+               (test_registration_id, attended, passed, points, notes, recorded_at, recorded_by_id)
+               VALUES (?,?,?,?,'',?,?)
+               ON CONFLICT(test_registration_id) DO UPDATE SET
+                 attended=excluded.attended, passed=excluded.passed, points=excluded.points""",
+            (reg_id, attended, passed, points, recorded_at, instructor_id),
+        )
+
+    record(register(1, dates[0]["id"]), 1, 1, 51)     # attended pass -> 85%
+    record(register(2, dates[1]["id"]), 1, 0, 20)     # attended fail
+    record(register(3, dates[2]["id"]), 0, None, None)  # no-show
+    # The "awaiting" registration must sit on a date no test records results on
+    # (the last closed date): a grid-Save elsewhere would turn "no result" into a
+    # recorded non-attendance. Her graded sittings above survive re-saves.
+    register(4, dates[5]["id"])                        # registered, no result -> awaiting
 
 
 # ---------------------------------------------------------------------------
