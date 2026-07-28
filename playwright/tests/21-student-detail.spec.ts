@@ -118,7 +118,15 @@ test.describe("Instructor student detail page", () => {
     await openOliveDetail(page);
     const row = historyRow(page, TEST3);
     await expect(row).toContainText(/\bno\b/i); // attended = No
-    await expect(row).not.toContainText(/passed|failed/i);
+    // Row-wide negation, deliberately kept. The same shape false-failed
+    // 18-test-outcome-states, but only because oscar's absent sitting carries a STRAY
+    // stored fail (passed=0) that a build may legitimately print as recorded. olive's
+    // no-show is seeded attended=0, passed=NULL, points=NULL — there is no recorded
+    // result to print, so no correct build has anything here to say "passed"/"failed"
+    // about. R6 also has no mandated column captions for the history, so there is no
+    // heading to resolve a state cell by; scoping would have to guess one. Re-examine
+    // if spec 009 ever seeds an absent-with-result sitting.
+    await expect(row).not.toContainText(/passed|failed/i); // lint-ok: reasoned above
   });
 
   test("a registration with no result shows as awaiting a result", async ({ page }) => {

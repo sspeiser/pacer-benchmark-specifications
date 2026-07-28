@@ -209,8 +209,17 @@ test.describe("Registration corrections on the record-results page", () => {
     await loginAs(page, USERS.wview);
     await page.goto(`/courses/${COURSE_SLUG}/tests/`);
     // The per-test status table (the first) shows one row per test.
-    const test5Row = page.locator("table").first().locator("tbody tr").filter({ hasText: TEST5 });
-    await expect(test5Row).not.toContainText(/overdue/i);
-    await expect(test5Row).toContainText(/registered|pending/i);
+    // Asserted on the STATE cell, not the whole row: a row legitimately carries other
+    // things (a stored result beside the registration, a note), so negating over the row
+    // pins one layout. Same class as 18-test-outcome-states, measured there 2026-07-27.
+    // Falls back to the row when the table has no state column — the spec mandates the
+    // badge wording, not a column called Status.
+    const table = page.locator("table").first();
+    const headers = (await table.locator("th").allTextContents()).map((h) => h.trim().toLowerCase());
+    const col = headers.findIndex((h) => /^stat(us|e)$/.test(h));
+    const test5Row = table.locator("tbody tr").filter({ hasText: TEST5 });
+    const test5State = col >= 0 ? test5Row.locator("td").nth(col) : test5Row;
+    await expect(test5State).not.toContainText(/overdue/i);
+    await expect(test5State).toContainText(/registered|pending/i);
   });
 });
