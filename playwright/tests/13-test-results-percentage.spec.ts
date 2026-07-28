@@ -77,8 +77,36 @@ async function openResultsPageFor(page: Page, runTitle: string, participant: Reg
  * hard way. The results form is the one containing the score inputs.
  */
 async function saveResults(page: Page): Promise<void> {
-  const form = page.locator("form").filter({ has: page.locator('input[type="number"]') }).first();
-  await form.locator('[type="submit"]').first().click();
+  // Find the SUBMIT THAT OWNS THE SCORE INPUTS, without assuming how the two are related.
+  //
+  // The old form was `locator("form").filter({has: input[type=number]})` — DOM nesting. That
+  // holds for every baseline build, and held for every measured run up to spec-006. spec-007
+  // breaks it, and breaks it hardest on the builds that solve that spec well: it requires a
+  // per-row "Change test" form, HTML forbids nested forms, so the score table has to move OUT
+  // of the results form and its fields associate by `form="…"` instead. The filter then matches
+  // nothing, `.first()` never resolves, and the 30s timeout reads as "the value was stored
+  // wrong" rather than "the button was never found" (2026-07-28, pacer-django
+  // 20260727-234100-3a94ae, 103/2/0; findings/2026-07-28-form-association-locator.md).
+  //
+  // So: read the input's own association and honour it, falling back to nesting. Both
+  // arrangements are correct HTML and no specification mandates either.
+  //
+  // Still NOT `page.locator('[type="submit"]').first()` — that is the nav's Logout, which
+  // quietly logs out instead of saving and fails on an assertion far from the mistake.
+  const scoreInput = page.locator('input[type="number"]').first();
+  await expect(scoreInput).toBeVisible();
+  const formId = await scoreInput.getAttribute("form");
+  const submit = formId
+    ? page
+        .locator(`[type="submit"][form="${formId}"], form[id="${formId}"] [type="submit"]`)
+        .first()
+    : page
+        .locator("form")
+        .filter({ has: page.locator('input[type="number"]') })
+        .first()
+        .locator('[type="submit"]')
+        .first();
+  await submit.click();
   await page.waitForLoadState("networkidle");
 }
 
