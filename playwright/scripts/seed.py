@@ -1147,7 +1147,15 @@ def _seed_test_outcome_fixtures(db: sqlite3.Connection, schedule: dict) -> None:
         )
 
     result(1, attended=1, passed=0, points=20)      # Failed: attended + failing grade
-    result(2, attended=1, passed=None, points=40)   # Awaiting: scored, but no pass/fail decision
+    # 42, not 40: test 2 is out of 60, and 40/60*100 = 66.66666666666667 is stored
+    # unrounded (the migration writes points/divisor*100 into a float). A build that gives
+    # the score input a finite step — step="0.01" is a defensible reading of "a percentage
+    # with two decimals" — then has the browser SILENTLY refuse to submit the whole form,
+    # and two spec-001 tests fail at spec-006 with zero POSTs ever reaching the server.
+    # 42/60*100 = 70.0 exactly. The state this row exists to seed (scored, no pass/fail
+    # decision) is unchanged; 18-* asserts the state, never the value.
+    # See findings/2026-07-28-step-mismatch-silent-form-rejection.md.
+    result(2, attended=1, passed=None, points=42)   # Awaiting: scored, but no pass/fail decision
     result(3, attended=0, passed=0, points=None)    # Absent: attendance wins over the stray fail
     result(4, attended=1, passed=1, points=48)      # Passed: attended + passing grade
     register(5)                                     # Registered, nothing recorded -> awaiting

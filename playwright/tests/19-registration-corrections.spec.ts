@@ -89,6 +89,13 @@ async function currentTest(page: Page, username: string): Promise<string> {
   const headers = (await table.locator("th").allTextContents()).map((h) =>
     h.trim().toLowerCase(),
   );
+  // Say which of the two things went wrong. `filter({hasText: username})` matching nothing
+  // yields an empty header list and an indexOf of -1, so the old message blamed a missing
+  // "Test" column when the real cause was "this participant is not in any table at all" —
+  // it cost an hour on pacer-next spec-007 (2026-07-28), where the column was plainly there.
+  await expect(table,
+    `no table on the record-results page contains "${username}" — the participant is not listed`
+  ).not.toHaveCount(0);
   const col = headers.indexOf("test");
   expect(col, `record-results grid must have a "Test" column`).toBeGreaterThanOrEqual(0);
   await expect(gridRow(page, username)).toBeVisible(); // row must have rendered before the non-retrying read
