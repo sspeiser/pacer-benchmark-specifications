@@ -68,6 +68,27 @@ CHECKS = [
     ("exact-text-too-tight", "REVIEW",
      re.compile(r'exact:\s*true'),
      'exact:true rejects a spec-permitted qualifier ("Passed (late)"). Use a boundary match unless the spec mandates the WHOLE string with no decoration.'),
+
+    # --- Negative text assertion on a ROW rather than on the cell that carries the state.
+    # "this row must not read Failed" is not the same claim as "this test's badge is not
+    # Failed": a row legitimately carries other things — a stored historical result beside
+    # the registration, a note, an export link. Measured 2026-07-27 on pacer-next spec-006,
+    # 3/3: badge correctly Overdue, row rejected because the registration cell also printed
+    # "— Failed". The green stacks were not better, they merely put that text in another
+    # table — so the assertion had encoded the reference implementation's column layout.
+    # Scope the negation to the cell whose column heading names the thing being asserted.
+    ("row-wide-negation", "HIGH",
+     re.compile(r'\b(row|tr|Row)\w*\s*\)\s*\.not\.toContainText|expect\(\s*\w*(?:row|Row)\w*\s*\)\.not\.toContainText'),
+     'Negative text assertion on a whole ROW. A row may legitimately carry the word elsewhere (a stored historical result, a note), so this pins the reference layout. Resolve the state cell by its column heading and negate on that, falling back to the row only when no such column exists.'),
+
+    # --- Column located by header EQUALITY. Headers are captions, not contracts: baseline
+    # ships "Failed Tests", spec-003 asked for "a Failed count" without fixing the wording,
+    # spec-006 first wrote `headed Failed`, spec-008 renames it again to "Test failures".
+    # indexOf() penalises a build whose column holds the right number under a slightly
+    # different caption (measured on pacer-next spec-006, 3/3). Match a substring.
+    ("header-exact-match", "REVIEW",
+     re.compile(r'\bheaders?\b[^;\n]*\.indexOf\('),
+     'Column located by header EQUALITY. Captions drift across specs ("Failed" / "Failed Tests" / "Test failures") while the column means the same thing. Use findIndex((h) => /fail/.test(h)) unless the spec mandates the caption verbatim.'),
 ]
 
 # --- File-level checks: shapes a single line cannot see -------------------------------
