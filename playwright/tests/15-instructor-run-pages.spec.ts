@@ -123,7 +123,21 @@ test.describe("Instructor-scoped navigation and the run's own overview", () => {
     // (Which one is schedule-derived and not pinned here — spec 004 R3 notes it
     // may differ per run — so assert the mandated vocabulary is present, not a
     // specific value.)
-    await expect(carolRow).toContainText(/\b(On track|Behind|At risk)\b/);
+    //
+    // NO \b HERE, and it must not come back. This is matched against the ROW's
+    // concatenated text, and a row has no whitespace between sibling <td>s in a
+    // JSX build. Spec 008 puts a numeric column (Days since last attended) next
+    // to Status, with a cell between them that is empty for carol per the spec, so
+    // the row text runs "...280On track": correct badge, correct cell, and \b fails
+    // because 0 and O are both word characters. Template stacks kept the newline and
+    // passed; a React build did not. Measured on pacer-next spec-008, three runs.
+    // See findings/2026-07-31-specs-006-008-audit.md.
+    //
+    // Locating the Status CELL by a column header would be the tighter assertion but
+    // is not available: spec 003 mandates the badge per row, not a column headed
+    // "Status", and asserting a header the spec never asks for is the same class of
+    // defect this replaces.
+    await expect(carolRow).toContainText(/(On track|Behind|At risk)/);
   });
 
   // --- R3: a run's test-dates page lists dates with record/export and generate ---

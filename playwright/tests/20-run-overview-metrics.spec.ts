@@ -51,13 +51,38 @@ async function cellFor(page: Page, email: string, column: string): Promise<strin
   return (await row.locator("td").nth(col).innerText()).trim(); // lint-ok: gated by the retrying toBeVisible() above
 }
 
+/**
+ * Course test titles, by running number (playwright/fixtures/java-programming.yaml).
+ *
+ * The summary row is found by TITLE, which the specification mandates ("the test,
+ * identified by its number and title", and "everywhere a test is offered or shown ...
+ * it is identified by its title"). It used to be found by /Test N:/ — a separator the
+ * specification never asks for and which appeared exactly once in the whole suite, in
+ * this file. `Test 3 - Programmierprojekt` satisfies the requirement as written and
+ * failed the locator, so the stacks that passed were the ones whose inherited code
+ * happened to already carry a colon. See findings/2026-07-31-specs-006-008-audit.md.
+ */
+const TEST_TITLES: Record<number, string> = {
+  1: "Java Grundlagen",
+  2: "Rekursion und OOP",
+  3: "Programmierprojekt",
+  4: "Fortgeschrittene Konzepte",
+  5: "Testing und Funktionale Programmierung",
+  6: "Webprojekt",
+};
+
 /** The Up-next and 2nd+-try counts for a course test, from the summary. */
 async function summaryCounts(page: Page, testNumber: number): Promise<{ up: string; retry: string }> {
   const table = summaryTable(page);
   const up = await headerIndex(table, "up next");
   const retry = await headerIndex(table, "2nd+ try");
-  const row = table.locator("tbody tr").filter({ hasText: new RegExp(`Test ${testNumber}:`) });
-  await expect(row).toBeVisible(); // gate the non-retrying reads below, as in cellFor
+  const title = TEST_TITLES[testNumber];
+  expect(title, `no fixture title for course test ${testNumber}`).toBeTruthy();
+  const row = table.locator("tbody tr").filter({ hasText: title });
+  const why = `the summary must have a row for test ${testNumber} ("${title}")`;
+  // Keep this gate on ONE line: lint_suite.py recognises it by looking back four lines
+  // from each read, so wrapping it turns two gated reads into two HIGH findings.
+  await expect(row, why).toBeVisible(); // gate the non-retrying reads below, as in cellFor
   return {
     up: (await row.locator("td").nth(up).innerText()).trim(),
     retry: (await row.locator("td").nth(retry).innerText()).trim(),
