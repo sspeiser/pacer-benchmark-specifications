@@ -60,12 +60,15 @@ results.
 2. **Open failures.** For each participant, the overview shows how many **failed
    sittings** they have of their **next test** — the test they are currently trying
    to pass. It is **0** for a participant who has never failed that test, and shown
-   as **none** for a participant who has no next test (they have passed everything).
+   as **something that is not a number** for a participant who has no next test (they
+   have passed everything). Which placeholder — *none*, an em dash, a blank — is the
+   implementation's choice; nothing here depends on the wording.
 
 3. **Days since last attended.** For each participant, the overview shows the
-   **number of whole days since the most recent test they attended**, or **none** if
-   they have never attended a test. (Note: this is the last *attended* test, not the
-   last *registered* one — a no-show does not count.)
+   **number of whole days since the most recent test they attended**, or **something
+   that is not a number** if they have never attended one — again the implementation's
+   choice of placeholder. (Note: this is the last *attended* test, not the last
+   *registered* one — a no-show does not count.)
 
 4. **Registered ahead.** For each participant, the overview shows a **mark** — a
    checkmark, present or absent — for **whether they have any test registered for a
@@ -107,8 +110,9 @@ row by their email.)*
     column that previously showed a "failed" figure; its heading and meaning are now
     total failed sittings.
   - **Open failures** — failed sittings of the participant's next test (Requirement
-    2); a number, or **—** when they have no next test.
-  - **Days since last attended** — the whole-day count from Requirement 3, or **—**.
+    2); a number, or a non-numeric placeholder when they have no next test.
+  - **Days since last attended** — the whole-day count from Requirement 3, or a
+    non-numeric placeholder when they have never attended a test.
   - **Registered ahead** — the mark from Requirement 4: a checkmark when they have an
     upcoming registration, nothing otherwise.
 
@@ -146,7 +150,8 @@ Each is assertable through the application's own interface.
 - A participant who was registered for a test but did **not attend** it has that
   non-attendance counted in **neither** Test failures nor Open failures.
 - **Days since last attended** shows a whole-day number for a participant who has
-  attended a test; a participant who has never attended one shows none.
+  attended a test; a participant who has never attended one shows something that is
+  not a number.
 - **Registered ahead** shows a checkmark for a participant with a registration for a
   future date, and nothing for a participant whose only registrations are in the
   past.
@@ -155,7 +160,7 @@ Each is assertable through the application's own interface.
   participants whose next test is that test; the **2nd+ try** count is the subset of
   those who have at least one failed sitting of it.
 - A participant who has passed every test contributes to **no** test's Up-next
-  count, and shows **none** for Open failures.
+  count, and shows something that is not a number for Open failures.
 
 ## Tests
 
