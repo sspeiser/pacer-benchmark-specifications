@@ -105,7 +105,13 @@ give participants no first or last name, so a row identified only by "the name" 
 not identifiable across implementations, and the acceptance tests pick a participant's
 row by their email.)*
 
-- **Participant table — column changes.** Each participant row gains:
+- **Participant table — column changes.** The table gains columns **headed**, verbatim,
+  *Test failures*, *Open failures*, *Days since last attended* and *Registered ahead*
+  — the same form the next-test summary below already uses for its own columns. The
+  headings are named here because the acceptance tests locate every value by its
+  column heading; a column that means the right thing under a different caption cannot
+  be found, and the reader of a run overview has no other way to tell the four new
+  numbers apart. What each column holds:
   - **Test failures** — the total-failed-sittings count (Requirement 1). This is the
     column that previously showed a "failed" figure; its heading and meaning are now
     total failed sittings.
