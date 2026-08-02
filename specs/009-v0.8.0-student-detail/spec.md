@@ -95,27 +95,32 @@ it only shows.
   - **Statistics** — the figures in Requirement 3.
   - **Course runs** — a list (Requirement 4): per run, its title, dates, status, and
     the student's sequence.
-  - **Unit progress** — finished and in-progress units (Requirement 5), each showing
-    the unit and whether it is finished (with its finish date) or in progress.
+  - **Unit progress** — a table (Requirement 5), one row per unit, with columns for
+    the unit (number and title) and its status: finished (with its finish date) or
+    in progress.
   - **Test history** — a table (Requirement 6), one row per registration, with
     columns for the test, its date, attendance, score (%), pass/fail, and note. A
     row with no recorded result reads as awaiting a result.
 
   **Section headings are the product's to choose.** The acceptance tests never assert a
-  section heading, and never assume how a section is laid out — a table, a definition
-  list, a stack of rows all satisfy this spec equally.
+  section heading. *Statistics* and *Course runs* never assume how a section is laid
+  out — a definition list, a stack of cards, anything that satisfies the adjacency rule
+  below is fine. *Unit progress* and *Test history* are tables, one row per unit or per
+  registration respectively: a row's own cells are where its unit or its result live,
+  which is unambiguous by construction and needs no separate adjacency rule.
 
   What the tests *do* depend on is named in **Names the tests depend on** below. That
   list exists because the alternative is worse: a test that may assert no label at all
   can only check that some number appears somewhere on the page, which is not a check.
   Everything not in that list stays free.
 
-- **Labels and value adjacency.** Each statistic in the *Statistics* section is shown as
-  its **label together with its value** — in the same row, the same definition-list pair,
-  the same card; the two must share an immediate parent element. The same holds for a
-  unit in *Unit progress* and its finished/in-progress state. No particular element is
-  required, only that a reader — and a test — can tell which value belongs to which
-  label without guessing.
+- **Labels and value adjacency (Statistics only).** Each statistic in the *Statistics*
+  section is shown as its **label together with its value** — in the same row, the same
+  definition-list pair, the same card; the two must share an immediate parent element.
+  No particular element is required, only that a reader — and a test — can tell which
+  value belongs to which label without guessing. (*Unit progress* and *Test history* are
+  tables now, so this rule does not need to reach them — a table row already ties a
+  unit or a registration to its own cells unambiguously.)
 
 ### Names the tests depend on
 
