@@ -48,10 +48,24 @@ async function openOliveDetail(page: Page) {
  * (AGENTS.md, "the damage takes two forms, one of which is invisible").
  */
 function statPair(page: Page, label: string) {
+  // TWO SCOPING RULES, both bought with failed cells:
+  //
+  // 1. `main` only. The first attempt searched the whole page and `.first()` matched the
+  //    NAVIGATION — the site has a "Course runs" nav link — whose parent is the nav bar
+  //    and carries no figure. It false-failed 11 of 11 measured Haiku cells on 2026-08-02,
+  //    on every stack, including builds otherwise at 119/120. A label that also exists in
+  //    the chrome must be looked for inside the content region; `<main>` is named for
+  //    exactly this in the spec's "Names the tests depend on".
+  //
+  // 2. Among the remaining matches take the one whose parent actually carries a value.
+  //    `.first()` is a guess; "the pair that has a number in it" is the thing described.
+  //    This also disarms the `<dl>` case, where a single `<dt>`'s parent is the whole list.
   return page
+    .locator("main")
     .getByText(new RegExp(`^\\s*${label}\\s*$`, "i"))
-    .first()
-    .locator("xpath=..");
+    .locator("xpath=..")
+    .filter({ hasText: /[0-9]/ })
+    .first();
 }
 
 /** A test-history row, by the test's title. R6 mandates a table here, so `tr` is fair. */
@@ -73,8 +87,14 @@ const UNIT_TITLE = {
 } as const;
 
 function unitEntry(page: Page, n: 1 | 2) {
-  // Same reasoning as statPair: the unit's title is mandated (R5), its markup is not.
-  return page.getByText(UNIT_TITLE[n], { exact: false }).first().locator("xpath=..");
+  // Same two scoping rules as statPair: title mandated (R5), markup not, and the search
+  // must stay inside `main` so navigation or a breadcrumb cannot win the match.
+  return page
+    .locator("main")
+    .getByText(UNIT_TITLE[n], { exact: false })
+    .locator("xpath=..")
+    .filter({ hasText: /finished|in progress/i })
+    .first();
 }
 
 test.describe("Instructor student detail page", () => {
