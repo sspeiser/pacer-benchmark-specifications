@@ -101,9 +101,40 @@ it only shows.
     columns for the test, its date, attendance, score (%), pass/fail, and note. A
     row with no recorded result reads as awaiting a result.
 
-  Section headings and column labels are the product's to choose; the acceptance
-  tests locate a section by its heading and a value within it, and the spec's tests
-  table names the ones they depend on.
+  **Section headings are the product's to choose.** The acceptance tests never assert a
+  section heading, and never assume how a section is laid out — a table, a definition
+  list, a stack of rows all satisfy this spec equally.
+
+  What the tests *do* depend on is named in **Names the tests depend on** below. That
+  list exists because the alternative is worse: a test that may assert no label at all
+  can only check that some number appears somewhere on the page, which is not a check.
+  Everything not in that list stays free.
+
+- **Labels and value adjacency.** Each statistic in the *Statistics* section is shown as
+  its **label together with its value** — in the same row, the same definition-list pair,
+  the same card; the two must share an immediate parent element. The same holds for a
+  unit in *Unit progress* and its finished/in-progress state. No particular element is
+  required, only that a reader — and a test — can tell which value belongs to which
+  label without guessing.
+
+### Names the tests depend on
+
+Verbatim, case-insensitive. Everything else on this page is the product's to name.
+
+| Where | Name | Why the tests need it |
+|---|---|---|
+| *Statistics* | **Course runs** | labels the number-of-runs figure |
+| *Statistics* | **Test failures** | labels the total-failures figure |
+| *Unit progress* | **finished** | distinguishes a finished unit (R5) |
+| *Unit progress* | **in progress** | distinguishes an unfinished one (R5) |
+| *Test history* | **yes** / **no** | the recorded attendance (R6) |
+| *Test history* | **passed** | a passing sitting (R6) |
+| *Test history* | **awaiting** | a registration with no result yet (R6) |
+| the page | `<main>` | the read-only check counts form controls inside the page's main content region, so that the navigation's own controls do not count against it |
+
+A unit is identified in *Unit progress* by its **title**, and a sitting in *Test history*
+by its **test's title** — both already required by R5 and R6, and both unique in the
+fixture, so neither needs a label format.
 
 - **Read-only.** The page has no form controls that alter the student's units,
   registrations, results, pace or enrolment.

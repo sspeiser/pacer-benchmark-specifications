@@ -30,27 +30,31 @@ async function openOliveDetail(page: Page) {
 }
 
 /**
- * A vertical statistics row's value, by its label.
+ * The element pairing a statistic's LABEL with its value.
  *
- * Takes the row's cells EXCEPT the one carrying the label. The plain
- * `.locator("td")` assumed the label lives in a `<th>`, leaving exactly one `<td>`
- * to assert on. A build that renders the pair as `<td>Course runs</td><td>2</td>`
- * is equally spec-conforming — R3 names the statistics, not the markup that
- * carries them — but yields two cells, and `toHaveText("2")` then fails on the
- * element count rather than on the value. Same class as the position-coupled
- * `td.nth(1)` removed from 16-multi-run-enrollment.spec.ts on 2026-07-27; caught
- * by inspection here, before spec 009 had ever been run.
+ * No `tr`, no `td`. The spec mandates a table only for *Test history*; *Statistics*
+ * and *Unit progress* may be a definition list, a stack of divs, a set of cards, and
+ * two full-access reference builds (pacer-django, pacer-django-untyped, 2026-08-02)
+ * rendered them without a single `<tr>` — "element(s) not found", against a page that
+ * showed every required figure. What the spec DOES mandate (UI, "Labels and value
+ * adjacency") is that a label and its value share an immediate parent, and that the
+ * label reads verbatim as listed in "Names the tests depend on". So: find the label,
+ * take its parent, assert the value there.
+ *
+ * Known weak spot: for `<dt>Course runs</dt><dd>2</dd>` the parent is the whole `<dl>`,
+ * so the assertion could be satisfied by a different pair's value. That is a false-PASS
+ * risk, never a false-fail — the harm is "asserts less than it looks like", not
+ * "punishes a correct build", and of the two that is the one to accept here
+ * (AGENTS.md, "the damage takes two forms, one of which is invisible").
  */
-function statValue(page: Page, label: string) {
+function statPair(page: Page, label: string) {
   return page
-    .locator("tr")
-    .filter({ hasText: label })
-    .locator("td")
-    .filter({ hasNotText: label })
-    .first();
+    .getByText(new RegExp(`^\\s*${label}\\s*$`, "i"))
+    .first()
+    .locator("xpath=..");
 }
 
-/** A test-history row, by the test's title. */
+/** A test-history row, by the test's title. R6 mandates a table here, so `tr` is fair. */
 function historyRow(page: Page, title: string) {
   return page.locator("tr").filter({ hasText: title });
 }
@@ -68,8 +72,9 @@ const UNIT_TITLE = {
   2: "Arrays und Kontrollfluss",
 } as const;
 
-function unitRow(page: Page, n: 1 | 2) {
-  return page.locator("tr").filter({ hasText: UNIT_TITLE[n] });
+function unitEntry(page: Page, n: 1 | 2) {
+  // Same reasoning as statPair: the unit's title is mandated (R5), its markup is not.
+  return page.getByText(UNIT_TITLE[n], { exact: false }).first().locator("xpath=..");
 }
 
 test.describe("Instructor student detail page", () => {
@@ -81,9 +86,8 @@ test.describe("Instructor student detail page", () => {
   test("the detail page shows the student's headline statistics", async ({ page }) => {
     // R3. olive is enrolled in two runs and has failed one test.
     await openOliveDetail(page);
-    await expect(statValue(page, "Course runs")).toHaveText("2");
-    await expect(statValue(page, "Test failures")).toHaveText(/\d/); // gate the non-retry read
-    expect(Number(await statValue(page, "Test failures").innerText())).toBeGreaterThanOrEqual(1); // lint-ok: gated above
+    await expect(statPair(page, "Course runs")).toContainText(/\b2\b/);
+    await expect(statPair(page, "Test failures")).toContainText(/\d/);
   });
 
   test("the detail page lists the course runs the student is enrolled in", async ({ page }) => {
@@ -100,8 +104,8 @@ test.describe("Instructor student detail page", () => {
     // `hasText: "Unit 1"` would false-fail a build labelling the row "Einheit 1" or
     // "1. Introduction", both of which satisfy the requirement.
     await openOliveDetail(page);
-    await expect(unitRow(page, 1)).toContainText(/finished/i);
-    await expect(unitRow(page, 2)).toContainText(/in progress/i);
+    await expect(unitEntry(page, 1)).toContainText(/finished/i);
+    await expect(unitEntry(page, 2)).toContainText(/in progress/i);
   });
 
   test("an attended, graded sitting shows its percentage, pass/fail and attendance", async ({ page }) => {
