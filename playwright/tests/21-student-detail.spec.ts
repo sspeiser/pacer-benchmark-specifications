@@ -38,15 +38,15 @@ async function openOliveDetail(page: Page) {
  * reference builds (pacer-django, pacer-django-untyped, 2026-08-02) rendered it
  * without a single `<tr>` — "element(s) not found", against a page that showed every
  * required figure. What the spec DOES mandate (UI, "Labels and value adjacency,
- * Statistics only") is that a label and its value share an immediate parent, and that
+ * Statistics only") is that a label and its value be identifiable together, and that
  * the label reads verbatim as listed in "Names the tests depend on". So: find the
- * label, take its parent, assert the value there.
+ * label, climb to the nearest ancestor that actually carries a value, assert there.
  *
- * Known weak spot: for `<dt>Course runs</dt><dd>2</dd>` the parent is the whole `<dl>`,
- * so the assertion could be satisfied by a different pair's value. That is a false-PASS
- * risk, never a false-fail — the harm is "asserts less than it looks like", not
- * "punishes a correct build", and of the two that is the one to accept here
- * (AGENTS.md, "the damage takes two forms, one of which is invisible").
+ * Known weak spot: for `<dt>Course runs</dt><dd>2</dd>` the nearest qualifying ancestor
+ * is the whole `<dl>`, so the assertion could be satisfied by a different pair's value.
+ * That is a false-PASS risk, never a false-fail — the harm is "asserts less than it
+ * looks like", not "punishes a correct build", and of the two that is the one to accept
+ * here (AGENTS.md, "the damage takes two forms, one of which is invisible").
  */
 function statPair(page: Page, label: string) {
   // TWO SCOPING RULES, both bought with failed cells:
@@ -58,14 +58,21 @@ function statPair(page: Page, label: string) {
   //    the chrome must be looked for inside the content region; `<main>` is named for
   //    exactly this in the spec's "Names the tests depend on".
   //
-  // 2. Among the remaining matches take the one whose parent actually carries a value.
-  //    `.first()` is a guess; "the pair that has a number in it" is the thing described.
-  //    This also disarms the `<dl>` case, where a single `<dt>`'s parent is the whole list.
+  // 2. The NEAREST ancestor that actually carries a digit, not necessarily the immediate
+  //    parent. One hop up covers `<dt>Course runs</dt><dd>2</dd>` (parent = the whole
+  //    `<dl>`) but broke on `<div><div>Test failures</div><div>1</div></div>`
+  //    (pacer-next, 2026-08-03): label and value are each one level further down, under
+  //    a shared grandparent, and one hop up lands on the label's own wrapper, which
+  //    carries only the label — "element(s) not found" against a page showing every
+  //    required figure, the same shape of damage as the unitEntry find below. Climbing
+  //    the ancestor axis to the nearest one that contains a digit anywhere in its own
+  //    text settles both shapes without assuming which one a build chose. XPath 1.0 has
+  //    no digit-class test, hence the strip-the-digits-and-compare-lengths trick: if
+  //    stripping made the string shorter, there was a digit in it.
   return page
     .locator("main")
     .getByText(new RegExp(`^\\s*${label}\\s*$`, "i"))
-    .locator("xpath=..")
-    .filter({ hasText: /[0-9]/ })
+    .locator("xpath=ancestor::*[string-length(translate(., '0123456789', '')) < string-length(.)][1]")
     .first();
 }
 

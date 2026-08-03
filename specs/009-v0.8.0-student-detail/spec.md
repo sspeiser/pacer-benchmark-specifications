@@ -116,9 +116,10 @@ it only shows.
 
 - **Labels and value adjacency (Statistics only).** Each statistic in the *Statistics*
   section is shown as its **label together with its value** — in the same row, the same
-  definition-list pair, the same card; the two must share an immediate parent element.
-  No particular element is required, only that a reader — and a test — can tell which
-  value belongs to which label without guessing. (*Unit progress* and *Test history* are
+  definition-list pair, the same card, or any other close grouping — such that the value
+  is unambiguously this statistic's, not a neighbouring one's. No particular element or
+  nesting depth is required, only that a reader — and a test — can tell which value
+  belongs to which label without guessing. (*Unit progress* and *Test history* are
   tables now, so this rule does not need to reach them — a table row already ties a
   unit or a registration to its own cells unambiguously.)
 
