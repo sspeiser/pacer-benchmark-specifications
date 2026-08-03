@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page, type Locator } from "@playwright/test";
 import { loginAs } from "../helpers/auth";
 import { USERS, COURSE_SLUG, CLOSED_RUN_TITLE, OPEN_RUN_TITLE } from "../fixtures/users";
 import { gotoRunOverview } from "../helpers/courseRuns";
@@ -75,6 +75,28 @@ function historyRow(page: Page, title: string) {
 }
 
 /**
+ * Retry-safe check for a `\b`-anchored pattern against a locator's RENDERED text.
+ *
+ * `toContainText` reads `element.textContent`, which has no notion of layout: two
+ * block-level siblings with no whitespace in the source HTML (routine in compact JSX
+ * output — `<dt>Course runs</dt><dd>2</dd>`) concatenate into one run, "runs2Units...",
+ * with no non-word character between "s" and "2" for `\b` to anchor on. `innerText`
+ * reads the RENDERED text instead, and a block-level element boundary becomes a real
+ * line break even when the source has none — "runs\n2\nUnits". Found on pacer-next,
+ * 2026-08-03: `statPair`'s `\b2\b` and `historyRow`'s `\byes\b`/`\bno\b` all false-failed
+ * identically across every measured Haiku cell. Same root cause as the 2026-08-01
+ * heading-vocabulary sweep ("0 and O are both word characters ... a React build did
+ * not [keep whitespace]") — that sweep fixed file 15's word-boundary check; this file
+ * did not exist yet, so it never got swept.
+ *
+ * Not a blanket replacement for `toContainText`: plain substring checks (no `\b`) are
+ * unaffected by the missing gap, so they stay as they were.
+ */
+async function expectInnerTextToMatch(locator: Locator, pattern: RegExp) {
+  await expect.poll(() => locator.innerText()).toMatch(pattern); // lint-ok: expect.poll IS the retry — it re-runs innerText() itself until the matcher passes or times out, same guarantee as a web-first matcher, just not one the static check recognises
+}
+
+/**
  * A unit row, located by the unit's TITLE — which R5 mandates ("each identified by
  * unit number and title"). The obvious `hasText: "Unit 1"` does not work: R5 fixes no
  * label format, so "Einheit 1", "1. Einführung …" and "Unit 1" all satisfy it and a
@@ -116,7 +138,7 @@ test.describe("Instructor student detail page", () => {
   test("the detail page shows the student's headline statistics", async ({ page }) => {
     // R3. olive is enrolled in two runs and has failed one test.
     await openOliveDetail(page);
-    await expect(statPair(page, "Course runs")).toContainText(/\b2\b/);
+    await expectInnerTextToMatch(statPair(page, "Course runs"), /\b2\b/);
     await expect(statPair(page, "Test failures")).toContainText(/\d/);
   });
 
@@ -144,14 +166,14 @@ test.describe("Instructor student detail page", () => {
     const row = historyRow(page, TEST1);
     await expect(row).toContainText("85");
     await expect(row).toContainText(/passed/i);
-    await expect(row).toContainText(/\byes\b/i); // attended
+    await expectInnerTextToMatch(row, /\byes\b/i); // attended
   });
 
   test("a no-show sitting shows attended = no, not a pass or fail", async ({ page }) => {
     // R6. Test 3: registered, did not attend.
     await openOliveDetail(page);
     const row = historyRow(page, TEST3);
-    await expect(row).toContainText(/\bno\b/i); // attended = No
+    await expectInnerTextToMatch(row, /\bno\b/i); // attended = No
     // Row-wide negation, deliberately kept. The same shape false-failed
     // 18-test-outcome-states, but only because oscar's absent sitting carries a STRAY
     // stored fail (passed=0) that a build may legitimately print as recorded. olive's

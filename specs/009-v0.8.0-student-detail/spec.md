@@ -86,10 +86,10 @@ it only shows.
 
   *Throughout this spec, **the student's name** is the participant's **username** —
   the identifier the enroll select shows before the parenthesised email
-  ([`003`](../003-v0.4.1-instructor-run-pages/spec.md)). It is stated because the
-  fixtures leave first and last name empty: without this, "the name" resolves to a
-  different string in every implementation and neither the heading nor the link's
-  accessible name is checkable.*
+  ([`003`](../003-v0.4.1-instructor-run-pages/spec.md)). First and last name are
+  optional profile fields and are not guaranteed to be set; the username always is,
+  so it is what identifies a student by name on this page — on the heading and on
+  the link from the run overview.*
 
 - **Sections.** The page is organised into clearly-headed sections:
   - **Statistics** — the figures in Requirement 3.
