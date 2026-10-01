@@ -220,5 +220,6 @@ re-cut.
 These specifications and suites were carried over from the archived first-generation
 benchmark (`pacer-specs`, frozen 2026-07-21) with the reference-implementation coupling
 removed throughout and the specifications renumbered without the retired gap. Tags here were
-cut once, in this repository, and have not been re-pointed. Results measured in the archived
+first cut in this repository and then re-pointed as recorded above, the last time on 2026-08-03.
+Results measured in the archived
 benchmark are **not comparable** with results measured here.

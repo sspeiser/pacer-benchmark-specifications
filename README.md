@@ -21,7 +21,7 @@ specs/002-v0.3.1-.../          the next
 
 A spec says *what should be true*. The Playwright suite proves it. Git tags mark the states where both agree and everything passes — `v0.2.0` (aliased `baseline`), `v0.3.0`, and so on.
 
-To find out what the product did at some past version, check out that tag. To find out *why* something changed, read the spec that changed it — old specs are never edited, only superseded.
+To find out what the product did at some past version, check out that tag. To find out *why* something changed, read the spec that changed it. The rule is that a spec is superseded, not edited; during the benchmark campaign (2026-07-22 to 2026-08-03) specs 002–009 and their suites were nonetheless revised in place and their tags re-pointed, and `TAG-HISTORY.md` records every such re-cut with its reason.
 
 ## Using this repository
 

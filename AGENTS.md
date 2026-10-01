@@ -105,7 +105,7 @@ Not every change is a pure addition. A new spec may modify or replace existing b
 
 1. The change is documented in a **new** spec.
 2. The affected Playwright tests are **updated** to match the new behaviour.
-3. The **old spec remains untouched** (immutable history).
+3. The **old spec remains untouched** (immutable history). This rule was broken during the benchmark campaign of 2026-07-22 to 2026-08-03, when specs and suites were re-cut in place; `TAG-HISTORY.md` records each re-cut.
 
 The complete history is reconstructed from git history, the `specs/` directory, and tags. The Playwright suite always reflects the *current, final* state.
 
@@ -303,7 +303,7 @@ Version numbers here are primarily **provenance identifiers** — a run is grade
 * **Patch (`0.N.P`) — a correction to an already-tagged spec** that adds no new requirement: a fixture fix, a wording clarification, a re-pointing. Patch is *only* for fixing a spec that already shipped, never for a new one.
 * **Major** — reserved. Bump to `1.0.0` if and when the reference behaviour is declared stable; after that, a genuinely breaking redefinition of existing behaviour is a major.
 
-Historical note: `v0.4.1`–`v0.4.3` used patch bumps for what were actually *new* specs, because specs 002–005 were one epic split into installments. That grouping is the exception, not the rule; those tags are immutable provenance and are left as-is. From `v0.5.0` onward the rule above holds — one minor per spec.
+Historical note: `v0.4.1`–`v0.4.3` used patch bumps for what were actually *new* specs, because specs 002–005 were one epic split into installments. That grouping is the exception, not the rule; those tag names are kept as-is. From `v0.5.0` onward the rule above holds — one minor per spec.
 
 ---
 
